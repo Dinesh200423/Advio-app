@@ -1,68 +1,124 @@
-# Backend setup (Supabase)
+# ADVIO backend (Supabase)
 
-The database lives in Supabase. Everything needed to create it is in `migrations/`:
+Postgres with row-level security does the real work: every rule about who sees and changes what
+lives in the database, so the phone app, a future web app and any script all get the same answers.
+Two small Edge Functions handle what needs the admin key or a payment provider.
 
-| File | What it does |
+```
+migrations/
+  20261223000000_reset_legacy.sql   removes the v1.0.3 single-studio schema (no data is kept)
+  20261223000100_tables.sql         businesses, members, subscriptions, leads, customers, projects,
+                                    tasks, activities, quotations, invoices, payments, expenses,
+                                    notifications, audit_log, device_tokens, billing_events
+  20261223000200_security.sql       roles, row-level security, team rules, column grants
+  20261223000300_logic.sql          totals, numbering, payment rules, alerts, audit trail,
+                                    create_business / invite_member / convert_lead
+  20261223000400_jobs.sql           hourly due alerts, subscription expiry, billing events, realtime
+functions/
+  invite-member/                    adds a person (role checked by the database) and emails them
+  billing-webhook/                  applies signed subscription events from the payment provider
+tests/                              68 tests: a real Postgres (PGlite) running the migrations
+```
+
+## How it fits together
+
+| Concern | Where it is decided |
 |---|---|
-| `20261124000000_schema.sql` | Tables, indexes, change-tracking triggers, and the link from a login to a team member |
-| `20261124000100_security.sql` | Row Level Security: who can see and change what, by role |
-| `20261124000200_link_logins.sql` | Links a login to a team member whichever is created first |
-| `20261124000300_lead_website_location.sql` | Website and area columns on leads |
-| `20261124000400_website_enquiry.sql` | The function the website's enquiry form calls |
-| `20261124000500_modules.sql` | Per-person module switches, and the access rules built on them |
-| `../seed.sql` | Creates the first (founder) team member. Run once, by hand |
+| One business per account, data never crosses businesses | `business_id` on every row + RLS + composite foreign keys |
+| Owner / admin / manager / staff | `private.my_role()`, policies in `security.sql` |
+| Staff only see their own leads, tasks, projects and those customers | `private.my_project_ids()`, `private.my_customer_ids()` |
+| Staff see no money | quotations, invoices, payments, expenses: owner, admin, manager only |
+| Team rules (no self-promotion, owner untouchable, admins manage managers and staff) | `guard_member_change` trigger, `invite_member()` |
+| Trial and lock: read-only when expired, nothing deleted | `private.is_open()` in every write policy |
+| Totals, tax, document numbers | triggers; the app cannot write those columns |
+| Payments never exceed what is owed, only on issued invoices | `guard_payment` trigger (locks the invoice row) |
+| Alerts (assigned, issued, paid, due, overdue, trial ending) | triggers + `private.sync_due_alerts()` hourly |
+| Who changed what | `audit_log`, readable by owner and admin |
+| Subscription changes | only `apply_billing_event()` (service role), idempotent per event id |
 
-## One-time setup
+The app writes optimistically: a change shows at once, is saved, and is rolled back with a clear
+message if the database refuses it. Live updates (Realtime, which also respects RLS) keep every
+phone current, and the subscription row is watched so a payment unlocks the app immediately.
 
-1. **Create a project** at supabase.com. Pick the region closest to Chennai.
-2. **Turn off public sign-ups:** Authentication > Sign In / Providers > uncheck *Allow new users to sign up*.
-   Accounts are invite-only.
-3. **Install and log in to the CLI** (one time, from this folder). It opens a browser:
+## Running the tests
+
+No Docker needed. From `supabase/tests`:
+
+```
+npm install
+npm test
+```
+
+This applies every migration to an in-process Postgres 17 (PGlite) with a small shim for
+Supabase's `auth` schema and roles, then checks tenancy, every role, team rules, billing rules,
+the lock, alerts, the audit trail and both Edge Functions (including a signed webhook end to end).
+
+The Flutter side has its own tests (`flutter test`), including one that reads `security.sql` and
+fails if the app ever sends a column the database does not grant.
+
+## Setting up a project
+
+Run every CLI command from the repo root. `supabase/config.toml` marks this folder as the project;
+without it the CLI walks up to any other `supabase/` folder it finds (there is one in the home
+folder) and would push that project's migrations instead. Adding
+`--workdir C:/Users/Admin/Development/Freelancer-app` makes it explicit.
+
+**Live project:** Advio-App (`xrfckzmzphmpadzcmzpt`) runs this schema since 23 Dec 2026.
+
+1. **Link the CLI** to the project (once, from the repo root):
    ```
    npx supabase login
-   npx supabase init
    npx supabase link --project-ref YOUR-PROJECT-REF
    ```
-4. **Create the tables and rules:**
+2. **Auth settings** (Dashboard > Authentication):
+   - Sign-ups **on** (new businesses register themselves), email confirmations **on**.
+   - URL configuration: add `advio://auth` to the redirect URLs. Email links then open the app.
+3. **Scheduled jobs:** enable the `pg_cron` extension (Dashboard > Database > Extensions) before
+   pushing, and the jobs schedule themselves. Without it, alerts still fire on events; only the
+   time-based ones (due today, overdue, trial ending) wait for it.
+4. **Apply the schema:**
    ```
    npx supabase db push
    ```
-5. **Create the founder:** run `seed.sql` in Dashboard > SQL Editor (the email is already set), then create the
-   login under Authentication > Users > Add user > Create new user with that same email, a strong password, and
-   *Auto Confirm User* ticked. Either order works.
-6. **Optional: crash reports.** Create a free project at sentry.io (platform: Flutter) and put its DSN in env.json as SENTRY_DSN.
-7. **Give the app its keys:** copy `env.example.json` to `env.json` (it is git-ignored), fill in the project URL and
-   the **anon** key (Project Settings > API), then run `flutter run --dart-define-from-file=env.json`.
+   If the project already ran the v1.0.3 migrations, mark those old versions as reverted first
+   (`npx supabase migration list` shows them), then push:
+   ```
+   npx supabase migration repair --status reverted 20261124000000 20261124000100 20261124000200 20261124000300 20261124000400 20261124000500
+   npx supabase db push
+   ```
+   The first new migration drops the old tables. **This deletes the old app's data.**
+5. **Edge Functions:**
+   ```
+   npx supabase functions deploy invite-member
+   npx supabase secrets set BILLING_WEBHOOK_SECRET=<a long random string>
+   npx supabase functions deploy billing-webhook --no-verify-jwt
+   ```
+   Optional: `npx supabase secrets set INVITE_REDIRECT_URL=advio://auth`.
+   The admin (service role) key is given to functions by Supabase. **Never put it in the app,
+   in `env.json` or in git.**
+6. **The app:** copy `env.example.json` to `env.json` (git-ignored), fill in the project URL and
+   the anon / publishable key, then `flutter run --dart-define-from-file=env.json`.
+   Without `env.json` the app runs on its own with the sample workspace only.
 
-Never put the `service_role` key in the app, in `env.json` or in git.
+## Payments
+
+The provider is not chosen yet. `billing-webhook` accepts one neutral event format, signed with
+HMAC-SHA256 (`X-Advio-Signature: t=<unix seconds>,v1=<hex>` over `"<t>.<raw body>"`, five minute
+window). When a provider is picked, add a small adapter that verifies the provider's own
+signature and maps its events to:
+
+`subscription.activated`, `subscription.renewed`, `payment.failed`, `subscription.cancelled`,
+`subscription.expired`, `subscription.suspended`
+
+Until then, a plan can be switched on by hand from the SQL editor:
+
+```sql
+select apply_billing_event('manual-2027-01-acme', 'subscription.activated',
+  '<business id>', now() + interval '30 days', '{"provider": "manual"}');
+```
 
 ## Adding people
 
-1. In the app: Team, add them with a name, role and email, and switch on the modules they should use.
-2. Open their profile and tap **Create login**. Set (or accept) a temporary password and pass it on privately. They
-   are asked to choose their own the first time they sign in.
-
-The first time, deploy the function that does this (it holds the admin key the app must never have):
-
-```
-npx supabase login
-npx supabase functions deploy create-login --remote=YOUR-PROJECT-REF --use-api --workdir .
-```
-
-Run it from the project root. The admin key is supplied to the function by Supabase itself; you never copy it anywhere.
-To remove someone's access, deactivate them in the Team screen.
-
-## Modules
-
-Every team member has a list of modules they may use: Leads, Clients, Projects, Tasks, Delivery checklists,
-Quotations, Invoices and payments, Expenses, Support and maintenance, Automation, Reports. The founder always has all of them.
-
-A module that is switched off is hidden in the app and closed in the database. Where work is assigned (leads, tasks, tickets)
-the person can still read what is assigned to them, but cannot change it. Deleting, templates, automation rules and the team list
-stay with the founder. New members start from their role's usual modules:
-
-| | Leads | Clients | Projects | Tasks | Checklists | Quotations | Invoices | Expenses | Support | Automation | Reports |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| Sales | yes | yes | yes | yes | yes | yes | yes | | yes | | yes |
-| Developer / Designer | | yes | yes | yes | yes | | | | yes | | |
-| Support | | yes | yes | yes | yes | | | | yes | | yes |
+Team > Add person in the app calls `invite-member`. The database checks the role rules, the
+person gets an email, and their login is linked to the team the moment they confirm it.
+Deactivating someone in the app cuts their access immediately.

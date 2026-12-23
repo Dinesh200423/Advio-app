@@ -1,30 +1,34 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
-import '../../app/router/routes.dart';
-import '../../app/theme/app_text.dart';
-import '../../core/components/components.dart';
-import '../../core/utils/validators.dart';
-import '../../data/models/common.dart';
-import '../../data/models/modules.dart';
-import '../../data/models/team.dart';
-import 'team_providers.dart';
+import '../../app/tokens.dart';
+import '../../data/collections.dart';
+import '../../data/backend/backend.dart';
+import '../../domain/entities.dart';
+import '../../domain/enums.dart';
+import '../../domain/permissions.dart';
+import '../../ui/widgets.dart';
+import '../auth/auth_layout.dart' show emailField, requiredField;
+import 'team_screen.dart' show roleSummary;
 
+/// Adds a person or edits one. The rules about who may change whom live in [RolePermissions].
 class MemberFormScreen extends ConsumerStatefulWidget {
-  const MemberFormScreen({super.key, this.id});
-  final String? id;
-
+  const MemberFormScreen({super.key, this.memberId});
+  final String? memberId;
   @override
   ConsumerState<MemberFormScreen> createState() => _MemberFormScreenState();
 }
 
 class _MemberFormScreenState extends ConsumerState<MemberFormScreen> {
-  late final TeamMember? _existing = widget.id == null ? null : ref.read(teamProvider.notifier).byId(widget.id);
+  final _form = GlobalKey<FormState>();
+  late final Member? _existing = widget.memberId == null
+      ? null
+      : ref.read(membersProvider.notifier).find(widget.memberId!);
   late final _name = TextEditingController(text: _existing?.name);
   late final _email = TextEditingController(text: _existing?.email);
   late final _phone = TextEditingController(text: _existing?.phone);
-  late TeamRole _role = _existing?.role ?? TeamRole.developer;
-  late Set<AppModule> _modules = {...(_existing?.modules ?? AppModule.defaultsFor(_role))};
+  late Role _role = _existing?.role ?? Role.staff;
 
   @override
   void dispose() {
@@ -34,68 +38,189 @@ class _MemberFormScreenState extends ConsumerState<MemberFormScreen> {
     super.dispose();
   }
 
+  bool _saving = false;
+
+  Future<void> _save() async {
+    if (_saving || !_form.currentState!.validate()) return;
+    final notifier = ref.read(membersProvider.notifier);
+    if (_existing == null) {
+      setState(() => _saving = true);
+      try {
+        await notifier.invite(
+          name: _name.text.trim(),
+          email: _email.text.trim(),
+          phone: _phone.text.trim(),
+          role: _role,
+        );
+      } on BackendFailure catch (e) {
+        if (mounted) {
+          setState(() => _saving = false);
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+        }
+        return;
+      }
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('${_name.text.trim()} was added to the team.')));
+      }
+    } else {
+      notifier.update(
+        _existing.copyWith(name: _name.text.trim(), phone: _phone.text.trim(), role: _role),
+      );
+    }
+    if (mounted) _leave();
+  }
+
+  Future<void> _toggleActive(Member m) async {
+    if (m.active) {
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text('Deactivate ${m.firstName}?'),
+          content: const Text(
+            'They can no longer sign in. Their leads, tasks and history stay in the workspace, and you can reactivate them later.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Cancel'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('Deactivate'),
+            ),
+          ],
+        ),
+      );
+      if (ok != true || !mounted) return;
+    }
+    ref.read(membersProvider.notifier).update(m.copyWith(active: !m.active));
+    _leave();
+  }
+
+  /// Back to where the person came from, or to More when the page was opened directly.
+  void _leave() => context.canPop() ? context.pop() : context.go('/more');
+
   @override
   Widget build(BuildContext context) {
-    if (widget.id != null && _existing == null) return const MissingRecord(what: 'Team member', fallback: Routes.team);
-    final editing = _existing != null;
+    final me = ref.watch(currentMemberProvider);
+    final existing = _existing;
+    final editing = existing != null;
+    final isOwner = existing?.role == Role.owner;
+    final isMe = existing?.id == me.id;
+    final allowed = !me.role.canManageTeam
+        ? false
+        : (!editing || isMe || me.role.canManage(existing.role));
 
-    return FormPage(
-      title: editing ? 'Edit member' : 'Add team member',
-      submitLabel: editing ? 'Save changes' : 'Add member',
-      successMessage: editing ? 'Member updated' : 'Member added',
-      onSubmit: () {
-        final notifier = ref.read(teamProvider.notifier);
-        if (editing) {
-          notifier.upsert(_existing.copyWith(name: _name.text.trim(), role: _role, email: _email.text.trim(), phone: _phone.text.trim(), modules: _modules));
-        } else {
-          notifier.add(TeamMember(
-            id: newId('tm'),
-            name: _name.text.trim(),
-            role: _role,
-            email: _email.text.trim(),
-            phone: _phone.text.trim(),
-            joinedAt: DateTime.now(),
-            modules: _modules,
-          ));
-        }
-        return true;
-      },
-      children: [
-        AppTextField(controller: _name, label: 'Name', required: true, textCapitalization: TextCapitalization.words, validator: (v) => Validators.required(v, 'Name')),
-        const FormGap(),
-        AppDropdown<TeamRole>(label: 'Role', items: TeamRole.values, value: _role, labelOf: (r) => r.label, onChanged: (v) => setState(() {
-          final next = v ?? _role;
-          // Follow the new role's usual access, unless the switches were already changed by hand.
-          if (_modules.length == AppModule.defaultsFor(_role).length && _modules.containsAll(AppModule.defaultsFor(_role))) {
-            _modules = {...AppModule.defaultsFor(next)};
-          }
-          _role = next;
-        })),
-        const FormGap(),
-        AppTextField(controller: _email, label: 'Email', hint: 'Optional', keyboardType: TextInputType.emailAddress, validator: (v) => Validators.email(v, requiredField: false)),
-        const FormGap(),
-        AppTextField(controller: _phone, label: 'Phone', hint: 'Optional', keyboardType: TextInputType.phone, validator: Validators.phone),
-        const FormGap(height: 28),
-        const FormSectionTitle('What they can use'),
-        Text(
-          _role == TeamRole.founder
-              ? 'The founder can use everything.'
-              : 'Switched-off areas are hidden from them. They can still see items assigned to them in Leads, Tasks and Support, but cannot change them.',
-          style: AppText.caption,
-        ),
-        const SizedBox(height: 8),
-        for (final module in AppModule.values)
-          SwitchListTile(
-            key: ValueKey('module-${module.name}'),
-            contentPadding: EdgeInsets.zero,
-            title: Text(module.label),
-            subtitle: Text(module.description),
-            value: _role == TeamRole.founder || _modules.contains(module),
-            onChanged: _role == TeamRole.founder
-                ? null
-                : (on) => setState(() => on ? _modules.add(module) : _modules.remove(module)),
+    if (!allowed) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Team member')),
+        body: const SafeArea(
+          child: Frame(
+            child: Padding(
+              padding: EdgeInsets.all(Gap.lg),
+              child: EmptyNote(
+                title: 'You cannot change this person',
+                body: 'Admins manage managers and staff. Only the owner can change an admin.',
+              ),
+            ),
           ),
-      ],
+        ),
+      );
+    }
+
+    // Nobody changes their own role, and the owner's role never changes.
+    final roleLocked = editing && (isMe || isOwner);
+    final roles = roleLocked ? [existing.role] : me.role.canAssign;
+
+    return Scaffold(
+      appBar: AppBar(title: Text(editing ? existing.name : 'Add person')),
+      body: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(Gap.lg, Gap.sm, Gap.lg, Gap.xl),
+          child: Frame(
+            child: Form(
+              key: _form,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  TextFormField(
+                    controller: _name,
+                    textCapitalization: TextCapitalization.words,
+                    decoration: const InputDecoration(labelText: 'Full name'),
+                    validator: (v) => requiredField(v, 'Enter their name.'),
+                  ),
+                  const SizedBox(height: Gap.md),
+                  TextFormField(
+                    controller: _email,
+                    keyboardType: TextInputType.emailAddress,
+                    readOnly: editing,
+                    decoration: InputDecoration(
+                      labelText: 'Email',
+                      helperText: editing ? 'The email is their sign-in and cannot change.' : null,
+                    ),
+                    validator: (v) {
+                      final bad = emailField(v);
+                      if (bad != null) return bad;
+                      final taken = ref
+                          .read(membersProvider)
+                          .any(
+                            (m) =>
+                                m.id != existing?.id &&
+                                m.email.toLowerCase() == v!.trim().toLowerCase(),
+                          );
+                      return taken ? 'Someone with this email is already on the team.' : null;
+                    },
+                  ),
+                  const SizedBox(height: Gap.md),
+                  TextFormField(
+                    controller: _phone,
+                    keyboardType: TextInputType.phone,
+                    decoration: const InputDecoration(labelText: 'Phone (optional)'),
+                  ),
+                  const SizedBox(height: Gap.md),
+                  DropdownButtonFormField<Role>(
+                    isExpanded: true,
+                    initialValue: _role,
+                    decoration: InputDecoration(
+                      labelText: 'Role',
+                      helperText: roleLocked
+                          ? (isMe
+                                ? 'You cannot change your own role.'
+                                : 'The owner role cannot be changed.')
+                          : roleSummary[_role],
+                      helperMaxLines: 3,
+                    ),
+                    items: [
+                      for (final r in roles) DropdownMenuItem(value: r, child: Text(r.label)),
+                    ],
+                    onChanged: roleLocked ? null : (v) => setState(() => _role = v!),
+                  ),
+                  const SizedBox(height: Gap.lg),
+                  FilledButton(
+                    onPressed: _saving ? null : _save,
+                    child: Text(_saving ? 'Adding…' : (editing ? 'Save changes' : 'Add person')),
+                  ),
+                  if (!editing) ...[
+                    const SizedBox(height: Gap.sm),
+                    Text(
+                      'They get an email invitation to join and choose their own password.',
+                      style: Type.micro,
+                    ),
+                  ],
+                  if (editing && !isOwner && !isMe) ...[
+                    const SizedBox(height: Gap.md),
+                    OutlinedButton(
+                      onPressed: () => _toggleActive(existing),
+                      child: Text(existing.active ? 'Deactivate' : 'Reactivate'),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

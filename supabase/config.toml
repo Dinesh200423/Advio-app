@@ -1,0 +1,22 @@
+# Supabase CLI settings for ADVIO. Having this file here also stops the CLI from walking up to
+# another project's supabase folder higher in the file system.
+project_id = "advio"
+
+[db]
+major_version = 17
+
+[auth]
+site_url = "advio://auth"
+additional_redirect_urls = ["advio://auth"]
+enable_signup = true
+
+[auth.email]
+enabled = true
+enable_confirmations = true
+
+# The payment provider has no Supabase login; the HMAC signature is the check.
+[functions.billing-webhook]
+verify_jwt = false
+
+[functions.invite-member]
+verify_jwt = true

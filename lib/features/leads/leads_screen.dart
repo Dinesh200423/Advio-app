@@ -1,180 +1,181 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../app/router/routes.dart';
-import '../../core/components/components.dart';
-import '../../core/constants/app_colors.dart';
-import '../../core/utils/formatters.dart';
-import '../../data/models/enums.dart';
-import '../../data/models/lead.dart';
-import '../team/team_providers.dart';
-import '../../data/models/modules.dart';
-import '../team/module_access.dart';
-import 'lead_providers.dart';
-import 'widgets/lead_tile.dart';
+import '../../app/tokens.dart';
+import '../../data/collections.dart';
+import '../../data/session.dart';
+import '../../domain/entities.dart';
+import '../../domain/enums.dart';
+import '../../ui/format.dart';
+import '../../ui/inputs.dart';
+import '../../ui/widgets.dart';
+
+const _pageSize = 20;
 
 class LeadsScreen extends ConsumerStatefulWidget {
-  const LeadsScreen({super.key, this.dueOnly = false, this.initialOwner});
-
-  /// Start with only leads whose follow-up is due (from the dashboard).
-  final bool dueOnly;
-
-  /// Start filtered to one owner (a member id), or "none" for unassigned.
-  final String? initialOwner;
-
+  const LeadsScreen({super.key});
   @override
   ConsumerState<LeadsScreen> createState() => _LeadsScreenState();
 }
 
 class _LeadsScreenState extends ConsumerState<LeadsScreen> {
+  String _filter = 'all';
   String _query = '';
-  LeadStatus? _status;
-  LeadSource? _source;
-  ServiceInterest? _service;
-  late String? _owner = widget.initialOwner == 'none' ? '__none' : widget.initialOwner; // a member id, '__none' for unassigned, null for anyone
-  late bool _dueOnly = widget.dueOnly;
+  int _shown = _pageSize;
 
-  List<Lead> _apply(List<Lead> all, Set<String> dueIds) {
+  bool _matches(Lead l) {
+    if (_filter == 'archived') {
+      if (!l.archived) return false;
+    } else {
+      if (l.archived) return false;
+      if (_filter != 'all' && l.stage.name != _filter) return false;
+    }
     final q = _query.trim().toLowerCase();
-    return all.where((l) {
-      if (_status != null && l.status != _status) return false;
-      if (_source != null && l.source != _source) return false;
-      if (_service != null && l.service != _service) return false;
-      if (_owner == '__none' && l.ownerId != null) return false;
-      if (_owner != null && _owner != '__none' && l.ownerId != _owner) return false;
-      if (_dueOnly && !dueIds.contains(l.id)) return false;
-      if (q.isEmpty) return true;
-      return l.name.toLowerCase().contains(q) ||
-          l.company.toLowerCase().contains(q) ||
-          l.email.toLowerCase().contains(q) ||
-          l.location.toLowerCase().contains(q) ||
-          l.phone.replaceAll(' ', '').contains(q.replaceAll(' ', ''));
-    }).toList()..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    if (q.isEmpty) return true;
+    return [l.name, l.company, l.phone, l.email].any((v) => v.toLowerCase().contains(q));
   }
 
   @override
   Widget build(BuildContext context) {
-    final all = ref.watch(leadsProvider);
-    // With the Leads module off, a person only sees the leads assigned to them and cannot add or change any.
-    final canEdit = ref.watch(canUseProvider(AppModule.leads));
-    final due = ref.watch(dueFollowUpsProvider);
-    final dueIds = {for (final d in due) d.lead.id};
-    final leads = _apply(all, dueIds);
+    final all = ref.watch(visibleLeadsProvider);
+    final members = ref.watch(membersProvider);
+    final business = ref.watch(businessProvider);
+    final now = ref.watch(nowProvider);
 
-    final open = all.where((l) => l.status.isOpen);
-    final pipeline = open.fold<double>(0, (s, l) => s + l.estimatedValue);
-    final won = all.where((l) => l.status == LeadStatus.won).length;
-    final conversion = all.isEmpty ? 0.0 : won / all.length;
-    final filtering = _query.isNotEmpty || _status != null || _source != null || _service != null || _owner != null || _dueOnly;
+    final active = all.where((l) => !l.archived).toList();
+    final open = active.where((l) => l.stage.isOpen).toList();
+    final pipeline = open.fold(0.0, (s, l) => s + l.value);
+    final visible = (all.where(_matches).toList()
+      ..sort((a, b) => b.createdAt.compareTo(a.createdAt)));
 
-    return PageScaffold(
-      title: 'Leads',
-      subtitle: '${open.length} open · ${ref.money(pipeline, compact: true)} in pipeline',
-      large: true,
-      onRefresh: () => pullToRefresh(context),
-      actions: [
-        if (canEdit) TextButton(onPressed: () => context.push(Routes.leadQuickAdd), child: const Text('Quick add')),
-        if (canEdit)
-          IconButton.filled(
-            tooltip: 'Add lead',
-            onPressed: () => context.push(Routes.leadNew),
-            icon: const Icon(Icons.add_rounded),
-            style: IconButton.styleFrom(backgroundColor: AppColors.primary, minimumSize: const Size(48, 48)),
+    int count(String key) => switch (key) {
+      'all' => active.length,
+      'archived' => all.where((l) => l.archived).length,
+      _ => active.where((l) => l.stage.name == key).length,
+    };
+
+    final options = [
+      ('all', 'All'),
+      for (final s in LeadStage.values) (s.name, s.label),
+      if (all.any((l) => l.archived)) ('archived', 'Archived'),
+    ];
+
+    return SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(Gap.lg, Gap.md, Gap.lg, Gap.xl),
+        child: Frame(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const SizedBox(height: Gap.sm),
+              Row(
+                children: [
+                  Expanded(child: Text('Leads', style: Type.title)),
+                  FilledButton(
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size(0, 40),
+                      padding: const EdgeInsets.symmetric(horizontal: 18),
+                    ),
+                    onPressed: () => context.push('/leads/new'),
+                    child: const Text('Add lead'),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 2),
+              Text(
+                active.isEmpty
+                    ? 'Everyone who asks about your work will appear here.'
+                    : '${open.length} open · ${money(pipeline, business.currency)} in the pipeline',
+                style: Type.small,
+              ),
+              const SizedBox(height: Gap.md),
+              TextField(
+                decoration: const InputDecoration(hintText: 'Search leads'),
+                onChanged: (v) => setState(() {
+                  _query = v;
+                  _shown = _pageSize;
+                }),
+              ),
+              const SizedBox(height: Gap.md),
+              FilterChips<String>(
+                options: options,
+                selected: _filter,
+                countOf: (k) => count(k),
+                onSelected: (v) => setState(() {
+                  _filter = v;
+                  _shown = _pageSize;
+                }),
+              ),
+              const SizedBox(height: Gap.sm),
+              if (visible.isEmpty)
+                active.isEmpty && _filter == 'all' && _query.isEmpty
+                    ? EmptyNote(
+                        title: 'No leads yet',
+                        body: 'Add the first person who has asked about your work, then follow them up from here.',
+                        action: 'Add your first lead',
+                        onAction: () => context.push('/leads/new'),
+                      )
+                    : const EmptyNote(
+                        title: 'No leads match',
+                        body: 'Try a different search or filter.',
+                      )
+              else ...[
+                for (var i = 0; i < visible.length && i < _shown; i++)
+                  _LeadRow(
+                    lead: visible[i],
+                    members: members,
+                    currency: business.currency,
+                    now: now,
+                    last: i == visible.length - 1 || i == _shown - 1,
+                  ),
+                if (visible.length > _shown)
+                  Padding(
+                    padding: const EdgeInsets.only(top: Gap.sm),
+                    child: Center(
+                      child: TextButton(
+                        onPressed: () => setState(() => _shown += _pageSize),
+                        child: Text('Show more (${visible.length - _shown} left)'),
+                      ),
+                    ),
+                  ),
+              ],
+            ],
           ),
-      ],
-      children: [
-        MetricGrid(
-          children: [
-            MetricCard(label: 'Total leads', value: '${all.length}', caption: '${open.length} open'),
-            MetricCard(label: 'Pipeline value', value: ref.money(pipeline, compact: true), color: AppColors.secondary),
-            MetricCard(
-              label: 'Follow-ups due',
-              value: '${due.length}',
-              color: AppColors.warning,
-              caption: due.isEmpty ? 'All clear' : 'Tap to view',
-              onTap: due.isEmpty ? null : () => setState(() => _dueOnly = true),
-            ),
-            MetricCard(label: 'Conversion', value: '${(conversion * 100).round()}%', color: AppColors.success, caption: '$won won'),
-          ],
         ),
-        const SizedBox(height: 24),
-        AppSearchBar(hint: 'Search name, area, phone or email', onChanged: (v) => setState(() => _query = v)),
-        const SizedBox(height: 12),
-        FilterChipRow<LeadStatus>(
-          options: LeadStatus.values,
-          selected: _status,
-          labelOf: (s) => s.label,
-          countOf: (s) => s == null ? all.length : all.where((l) => l.status == s).length,
-          onSelected: (s) => setState(() => _status = s),
-        ),
-        const SizedBox(height: 8),
-        Row(
-          children: [
-            Expanded(
-              child: FilterDropdown<ServiceInterest>(
-                hint: 'Any service',
-                value: _service,
-                items: ServiceInterest.values,
-                labelOf: (s) => s.shortLabel,
-                onChanged: (v) => setState(() => _service = v),
-              ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: FilterDropdown<LeadSource>(
-                hint: 'Any source',
-                value: _source,
-                items: LeadSource.values,
-                labelOf: (s) => s.label,
-                onChanged: (v) => setState(() => _source = v),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 8),
-        FilterDropdown<String>(
-          hint: 'Any owner',
-          value: _owner,
-          items: ['__none', for (final m in ref.watch(teamProvider)) m.id],
-          labelOf: (id) => id == '__none' ? 'Unassigned' : ref.read(memberNameProvider(id)),
-          onChanged: (v) => setState(() => _owner = v),
-        ),
-        if (_dueOnly)
-          Padding(
-            padding: const EdgeInsets.only(top: 12),
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: InputChip(
-                label: const Text('Follow-up due'),
-                avatar: const Icon(Icons.event_available_rounded, size: 16, color: AppColors.warning),
-                onDeleted: () => setState(() => _dueOnly = false),
-                backgroundColor: AppColors.tint(AppColors.warning, 0.1),
-                side: BorderSide.none,
-              ),
-            ),
-          ),
-        const SizedBox(height: 16),
-        if (leads.isEmpty)
-          EmptyState(
-            icon: filtering ? Icons.search_off_rounded : Icons.person_search_rounded,
-            title: filtering ? 'No leads match' : 'No leads yet',
-            message: filtering ? 'Try a different search or clear the filters.' : 'Add your first lead to start tracking your pipeline.',
-            actionLabel: filtering ? 'Clear filters' : (canEdit ? 'Add lead' : null),
-            onAction: filtering
-                ? () => setState(() {
-                    _query = '';
-                    _status = null;
-                    _source = null;
-                    _service = null;
-                    _owner = null;
-                    _dueOnly = false;
-                  })
-                : () => context.push(Routes.leadNew),
-          )
-        else
-          for (final l in leads) LeadTile(lead: l),
-      ],
+      ),
+    );
+  }
+}
+
+class _LeadRow extends StatelessWidget {
+  const _LeadRow({
+    required this.lead,
+    required this.members,
+    required this.currency,
+    required this.now,
+    required this.last,
+  });
+  final Lead lead;
+  final List<Member> members;
+  final String currency;
+  final DateTime now;
+  final bool last;
+
+  @override
+  Widget build(BuildContext context) {
+    final today = DateTime(now.year, now.month, now.day);
+    final due = lead.stage.isOpen && lead.followUp != null;
+    final late = due && lead.followUp!.isBefore(today);
+    final owner = members.where((m) => m.id == lead.ownerId).map((m) => m.firstName).firstOrNull;
+    return RuledRow(
+      title: lead.displayName,
+      subtitle: [lead.stage.label, lead.source.label, ?owner].join(' · '),
+      trailing: lead.value > 0 ? Text(money(lead.value, currency), style: Type.figure) : null,
+      trailingNote: due ? 'Follow-up ${relativeDay(lead.followUp!, now).toLowerCase()}' : null,
+      noteColor: late ? Palette.clay : null,
+      onTap: () => context.push('/leads/${lead.id}'),
+      last: last,
     );
   }
 }

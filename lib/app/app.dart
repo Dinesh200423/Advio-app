@@ -1,69 +1,65 @@
-import 'package:flutter/material.dart';
+import 'dart:async';
+
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../core/constants/app_colors.dart';
-import '../core/observability/observability.dart';
-import '../data/repositories/save_failures.dart';
-import '../features/auth/auth_providers.dart';
-import '../features/settings/settings_providers.dart';
-import 'router/app_router.dart';
-import 'theme/app_theme.dart';
+import '../data/collections.dart';
+import '../data/session.dart';
+import '../data/sync_errors.dart';
+import 'router.dart';
+import 'theme.dart';
 
-/// Lets non-widget code (save failures) show messages on whichever screen is open.
-final appMessengerKey = GlobalKey<ScaffoldMessengerState>();
-
-/// The root of the app. Signing out changes the session number, which replaces the whole provider scope,
-/// so every loaded record is dropped and the next person starts clean.
-class AdvioRoot extends StatelessWidget {
-  const AdvioRoot({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return ValueListenableBuilder<int>(
-      valueListenable: sessionReset,
-      builder: (context, session, _) => ProviderScope(
-        key: ValueKey(session),
-        observers: [AppProviderObserver()],
-        child: const AdvioApp(),
-      ),
-    );
-  }
-}
-
-class AdvioApp extends ConsumerWidget {
+class AdvioApp extends ConsumerStatefulWidget {
   const AdvioApp({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final router = ref.watch(routerProvider);
-    final textScale = ref.watch(settingsProvider.select((s) => s.textScale));
+  ConsumerState<AdvioApp> createState() => _AdvioAppState();
+}
 
-    // A change that could not be saved was undone: say so, and offer to try again.
-    ref.listen(saveFailureProvider, (_, failure) {
-      if (failure == null) return;
-      appMessengerKey.currentState
-        ?..clearSnackBars()
-        ..showSnackBar(
-          SnackBar(
-            content: Text(failure.message),
-            duration: const Duration(seconds: 7),
-            margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-            action: failure.retry == null ? null : SnackBarAction(label: 'Retry', textColor: AppColors.accent, onPressed: failure.retry!),
-          ),
-        );
+class _AdvioAppState extends ConsumerState<AdvioApp> {
+  final _messenger = GlobalKey<ScaffoldMessengerState>();
+  late final AppLifecycleListener _lifecycle;
+  Timer? _tick;
+
+  @override
+  void initState() {
+    super.initState();
+    // Keep "now" current while the app is open, so dates and the trial lock never go stale.
+    _tick = Timer.periodic(
+      const Duration(minutes: 1),
+      (_) => ref.read(nowProvider.notifier).refresh(),
+    );
+    // Coming back to the app: catch up on the time and on anything changed meanwhile.
+    _lifecycle = AppLifecycleListener(
+      onResume: () {
+        ref.read(nowProvider.notifier).refresh();
+        ref.read(refreshAllProvider)();
+      },
+    );
+  }
+
+  @override
+  void dispose() {
+    _tick?.cancel();
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // A change the server refused has already been undone on screen; say why.
+    ref.listen(syncErrorsProvider, (_, error) {
+      if (error == null) return;
+      _messenger.currentState
+        ?..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(error.message)));
     });
-
     return MaterialApp.router(
-      scaffoldMessengerKey: appMessengerKey,
       title: 'ADVIO',
       debugShowCheckedModeBanner: false,
-      theme: AppTheme.light,
-      themeMode: ThemeMode.light,
-      routerConfig: router,
-      builder: (context, child) => MediaQuery(
-        data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(textScale)),
-        child: child ?? const SizedBox.shrink(),
-      ),
+      theme: buildTheme(),
+      scaffoldMessengerKey: _messenger,
+      routerConfig: ref.watch(routerProvider),
     );
   }
 }

@@ -57,3 +57,12 @@ app.*.map.json
 
 # Local Supabase CLI state
 supabase/.temp/
+
+.playwright-mcp/
+
+# Backend test tooling
+supabase/tests/node_modules/
+
+# Build output and tool logs
+/android/build/
+/.playwright-mcp/

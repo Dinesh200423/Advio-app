@@ -1,126 +1,235 @@
-import 'package:flutter/material.dart';
+import '../../data/alerts.dart';
+
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
-import '../../app/router/routes.dart';
-import '../../core/components/components.dart';
-import '../../core/utils/validators.dart';
-import '../../data/models/common.dart';
-import '../../data/models/enums.dart';
-import '../../data/models/lead.dart';
-import '../team/team_providers.dart';
-import '../team/widgets/assignee_widgets.dart';
-import 'lead_providers.dart';
+import '../../app/tokens.dart';
+import '../../data/collections.dart';
+import '../../data/ids.dart';
+import '../../data/session.dart';
+import '../../domain/entities.dart';
+import '../../domain/enums.dart';
+import '../../ui/inputs.dart';
+import '../../ui/widgets.dart';
+import '../auth/auth_layout.dart' show emailField, requiredField;
+import 'duplicates.dart';
 
-/// Add / edit lead. Pass [id] to edit.
 class LeadFormScreen extends ConsumerStatefulWidget {
-  const LeadFormScreen({super.key, this.id});
-  final String? id;
-
+  const LeadFormScreen({super.key, this.leadId});
+  final String? leadId;
   @override
   ConsumerState<LeadFormScreen> createState() => _LeadFormScreenState();
 }
 
 class _LeadFormScreenState extends ConsumerState<LeadFormScreen> {
-  late final Lead? _existing = widget.id == null ? null : ref.read(leadsProvider.notifier).byId(widget.id);
+  final _form = GlobalKey<FormState>();
+  late final Lead? _existing = widget.leadId == null
+      ? null
+      : ref.read(leadsProvider.notifier).find(widget.leadId!);
   late final _name = TextEditingController(text: _existing?.name);
   late final _company = TextEditingController(text: _existing?.company);
-  late final _email = TextEditingController(text: _existing?.email);
   late final _phone = TextEditingController(text: _existing?.phone);
-  late final _value = TextEditingController(text: _existing == null || _existing.estimatedValue == 0 ? '' : _existing.estimatedValue.toStringAsFixed(0));
-  late final _interest = TextEditingController(text: _existing?.interest);
-  late LeadSource _source = _existing?.source ?? LeadSource.website;
-  late LeadStatus _status = _existing?.status ?? LeadStatus.newLead;
-  late ServiceInterest _service = _existing?.service ?? ServiceInterest.website;
-  late BudgetBand? _budget = _existing?.budget;
-  // New leads start owned by whoever adds them.
-  late String? _ownerId = _existing == null ? ref.read(currentMemberIdProvider) : _existing.ownerId;
+  late final _email = TextEditingController(text: _existing?.email);
+  late final _value = TextEditingController(
+    text: _existing == null || _existing.value == 0 ? '' : _existing.value.toStringAsFixed(0),
+  );
+  late final _notes = TextEditingController(text: _existing?.notes);
+  late LeadSource _source = _existing?.source ?? LeadSource.other;
+  late String? _ownerId = _existing?.ownerId ?? ref.read(currentMemberProvider).id;
+  late DateTime? _followUp = _existing?.followUp;
 
   @override
   void dispose() {
-    for (final c in [_name, _company, _email, _phone, _value, _interest]) {
+    for (final c in [_name, _company, _phone, _email, _value, _notes]) {
       c.dispose();
     }
     super.dispose();
   }
 
+  Future<void> _save() async {
+    if (!_form.currentState!.validate()) return;
+    final leads = ref.read(leadsProvider);
+    final duplicates = findDuplicates(
+      phone: _phone.text,
+      email: _email.text,
+      leads: leads,
+      customers: ref.read(customersProvider),
+      ignoreLeadId: _existing?.id,
+    );
+    if (duplicates.isNotEmpty) {
+      final go = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('This may already exist'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (final d in duplicates)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: Gap.xs),
+                  child: Text('${d.label} (${d.reason})', style: Type.body),
+                ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Go back'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('Save anyway'),
+            ),
+          ],
+        ),
+      );
+      if (go != true || !mounted) return;
+    }
+
+    final value = double.tryParse(_value.text.replaceAll(',', '').trim()) ?? 0;
+    final notifier = ref.read(leadsProvider.notifier);
+    if (_existing == null) {
+      final lead = Lead(
+        id: newId(),
+        name: _name.text.trim(),
+        company: _company.text.trim(),
+        phone: _phone.text.trim(),
+        email: _email.text.trim(),
+        source: _source,
+        ownerId: _ownerId,
+        value: value,
+        notes: _notes.text.trim(),
+        followUp: _followUp,
+        createdAt: ref.read(nowProvider),
+      );
+      notifier.add(lead);
+      ref.read(alertsProvider).leadAssigned(lead);
+      context.pushReplacement('/leads/${lead.id}');
+    } else {
+      final updated = _existing.copyWith(
+        name: _name.text.trim(),
+        company: _company.text.trim(),
+        phone: _phone.text.trim(),
+        email: _email.text.trim(),
+        source: _source,
+        ownerId: _ownerId,
+        value: value,
+        notes: _notes.text.trim(),
+        followUp: _followUp,
+        clearFollowUp: _followUp == null,
+      );
+      notifier.update(updated);
+      if (updated.ownerId != _existing.ownerId) ref.read(alertsProvider).leadAssigned(updated);
+      context.pop();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    if (widget.id != null && _existing == null) return const MissingRecord(what: 'Lead', fallback: Routes.leads);
+    final members = ref.watch(membersProvider).where((m) => m.active).toList();
     final editing = _existing != null;
-
-    return FormPage(
-      title: editing ? 'Edit lead' : 'Add lead',
-      submitLabel: editing ? 'Save changes' : 'Add lead',
-      successMessage: editing ? 'Lead updated' : 'Lead added',
-      onSubmit: () {
-        final notifier = ref.read(leadsProvider.notifier);
-        if (editing) {
-          notifier.upsert(_existing.copyWith(
-            name: _name.text.trim(),
-            company: _company.text.trim(),
-            email: _email.text.trim(),
-            phone: _phone.text.trim(),
-            source: _source,
-            estimatedValue: parseAmount(_value.text),
-            service: _service,
-            budget: _budget,
-            ownerId: _ownerId,
-            interest: _interest.text.trim(),
-          ));
-          notifier.changeStatus(_existing.id, _status);
-        } else {
-          notifier.create(Lead(
-            id: newId('lead'),
-            name: _name.text.trim(),
-            company: _company.text.trim(),
-            email: _email.text.trim(),
-            phone: _phone.text.trim(),
-            source: _source,
-            status: _status,
-            estimatedValue: parseAmount(_value.text),
-            service: _service,
-            budget: _budget,
-            ownerId: _ownerId,
-            interest: _interest.text.trim(),
-            createdAt: DateTime.now(),
-          ));
-        }
-        return true;
-      },
-      children: [
-        AppTextField(controller: _name, label: 'Contact name', hint: 'e.g. Neha Verma', required: true, icon: Icons.person_outline_rounded, textCapitalization: TextCapitalization.words, validator: (v) => Validators.required(v, 'Name')),
-        const FormGap(),
-        AppTextField(controller: _company, label: 'Company', hint: 'e.g. Craftly Marketplace', icon: Icons.business_outlined, textCapitalization: TextCapitalization.words),
-        const FormGap(),
-        AppTextField(controller: _email, label: 'Email', hint: 'name@company.com', required: true, icon: Icons.mail_outline_rounded, keyboardType: TextInputType.emailAddress, validator: Validators.email),
-        const FormGap(),
-        AppTextField(controller: _phone, label: 'Phone', hint: '+91 98765 43210', icon: Icons.call_outlined, keyboardType: TextInputType.phone, validator: Validators.phone),
-        const FormGap(),
-        AppDropdown<ServiceInterest>(label: 'Service', items: ServiceInterest.values, value: _service, labelOf: (s) => s.label, onChanged: (v) => setState(() => _service = v ?? _service)),
-        const FormGap(),
-        AppDropdown<BudgetBand?>(
-          label: 'Budget',
-          hint: 'Not given',
-          items: [null, ...BudgetBand.values],
-          value: _budget,
-          labelOf: (b) => b?.label ?? 'Not given',
-          onChanged: (b) => setState(() {
-            _budget = b;
-            // Give the deal value a sensible starting point, but never overwrite what was typed.
-            if (b != null && b.typicalValue > 0 && _value.text.trim().isEmpty) _value.text = b.typicalValue.toStringAsFixed(0);
-          }),
+    return Scaffold(
+      appBar: AppBar(title: Text(editing ? 'Edit lead' : 'New lead')),
+      body: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(Gap.lg, Gap.sm, Gap.lg, Gap.xl),
+          child: Frame(
+            child: Form(
+              key: _form,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  TextFormField(
+                    controller: _name,
+                    textCapitalization: TextCapitalization.words,
+                    decoration: const InputDecoration(labelText: 'Contact name'),
+                    validator: (v) => requiredField(v, 'Enter the contact name.'),
+                  ),
+                  const SizedBox(height: Gap.md),
+                  TextFormField(
+                    controller: _company,
+                    textCapitalization: TextCapitalization.words,
+                    decoration: const InputDecoration(labelText: 'Company (optional)'),
+                  ),
+                  const SizedBox(height: Gap.md),
+                  TextFormField(
+                    controller: _phone,
+                    keyboardType: TextInputType.phone,
+                    decoration: const InputDecoration(labelText: 'Phone'),
+                    validator: (_) => _phone.text.trim().isEmpty && _email.text.trim().isEmpty
+                        ? 'Add a phone number or an email so you can reach them.'
+                        : null,
+                  ),
+                  const SizedBox(height: Gap.md),
+                  TextFormField(
+                    controller: _email,
+                    keyboardType: TextInputType.emailAddress,
+                    decoration: const InputDecoration(labelText: 'Email'),
+                    validator: (v) => (v == null || v.trim().isEmpty) ? null : emailField(v),
+                  ),
+                  const SizedBox(height: Gap.md),
+                  DropdownButtonFormField<LeadSource>(
+                    isExpanded: true,
+                    initialValue: _source,
+                    decoration: const InputDecoration(labelText: 'Where did they come from?'),
+                    items: [
+                      for (final s in LeadSource.values)
+                        DropdownMenuItem(value: s, child: Text(s.label)),
+                    ],
+                    onChanged: (v) => setState(() => _source = v!),
+                  ),
+                  const SizedBox(height: Gap.md),
+                  TextFormField(
+                    controller: _value,
+                    keyboardType: TextInputType.number,
+                    decoration: InputDecoration(
+                      labelText: 'Estimated value',
+                      prefixText: '${ref.watch(businessProvider).currency} ',
+                    ),
+                    validator: (v) =>
+                        (v == null ||
+                            v.trim().isEmpty ||
+                            double.tryParse(v.replaceAll(',', '').trim()) != null)
+                        ? null
+                        : 'Enter a number.',
+                  ),
+                  const SizedBox(height: Gap.md),
+                  DropdownButtonFormField<String>(
+                    isExpanded: true,
+                    initialValue: members.any((m) => m.id == _ownerId) ? _ownerId : null,
+                    decoration: const InputDecoration(labelText: 'Owner'),
+                    items: [
+                      for (final m in members) DropdownMenuItem(value: m.id, child: Text(m.name)),
+                    ],
+                    onChanged: (v) => setState(() => _ownerId = v),
+                  ),
+                  const SizedBox(height: Gap.md),
+                  DateField(
+                    label: 'Follow up on',
+                    value: _followUp,
+                    onChanged: (d) => setState(() => _followUp = d),
+                  ),
+                  const SizedBox(height: Gap.md),
+                  TextFormField(
+                    controller: _notes,
+                    minLines: 3,
+                    maxLines: 6,
+                    textCapitalization: TextCapitalization.sentences,
+                    decoration: const InputDecoration(labelText: 'Notes', alignLabelWithHint: true),
+                  ),
+                  const SizedBox(height: Gap.lg),
+                  FilledButton(
+                    onPressed: _save,
+                    child: Text(editing ? 'Save changes' : 'Save lead'),
+                  ),
+                ],
+              ),
+            ),
+          ),
         ),
-        const FormGap(),
-        AppDropdown<LeadSource>(label: 'Source', items: LeadSource.values, value: _source, labelOf: (s) => s.label, onChanged: (v) => setState(() => _source = v ?? _source)),
-        const FormGap(),
-        AppDropdown<LeadStatus>(label: 'Status', items: LeadStatus.values, value: _status, labelOf: (s) => s.label, onChanged: (v) => setState(() => _status = v ?? _status)),
-        const FormGap(),
-        AssigneeDropdown(label: 'Owner', value: _ownerId, onChanged: (v) => setState(() => _ownerId = v)),
-        const FormGap(),
-        AppAmountField(controller: _value, label: 'Estimated value', hint: '0', validator: (v) => (v == null || v.isEmpty) ? null : Validators.amount(v, label: 'Value', allowZero: true)),
-        const FormGap(),
-        AppTextField(controller: _interest, label: 'Project overview', hint: 'What do they want to build?', maxLines: 3),
-      ],
+      ),
     );
   }
 }

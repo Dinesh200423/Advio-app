@@ -1,379 +1,285 @@
-import 'package:flutter/material.dart';
+import '../../data/alerts.dart';
+
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../app/router/routes.dart';
-import '../../app/theme/app_text.dart';
-import '../../core/components/components.dart';
-import '../../core/constants/app_colors.dart';
-import '../../core/utils/formatters.dart';
-import '../../data/models/common.dart';
-import '../../data/models/enums.dart';
-import '../../data/models/lead.dart';
-import '../../shared/contact_links.dart';
-import '../../shared/widgets/contact_actions.dart';
-import '../../shared/widgets/notes_section.dart';
-import '../clients/client_providers.dart';
-import '../projects/project_providers.dart';
-import '../team/team_providers.dart';
-import '../../data/models/modules.dart';
-import '../team/module_access.dart';
-import '../team/widgets/assignee_widgets.dart';
-import 'lead_providers.dart';
+import '../../app/tokens.dart';
+import '../../data/backend/backend.dart';
+import '../../data/collections.dart';
+import '../../data/session.dart';
+import '../../domain/entities.dart';
+import '../../domain/enums.dart';
+import '../../ui/contact_buttons.dart';
+import '../../ui/format.dart';
+import '../../ui/inputs.dart';
+import '../../ui/status.dart';
+import '../../ui/widgets.dart';
 
-class LeadDetailScreen extends ConsumerWidget {
-  const LeadDetailScreen({super.key, required this.id});
-  final String id;
+class LeadDetailScreen extends ConsumerStatefulWidget {
+  const LeadDetailScreen({super.key, required this.leadId});
+  final String leadId;
+  @override
+  ConsumerState<LeadDetailScreen> createState() => _LeadDetailScreenState();
+}
+
+class _LeadDetailScreenState extends ConsumerState<LeadDetailScreen> {
+  final _note = TextEditingController();
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final lead = ref.watch(leadProvider(id));
-    if (lead == null) return const MissingRecord(what: 'Lead', fallback: Routes.leads);
-    final notifier = ref.read(leadsProvider.notifier);
-    final canEdit = ref.watch(canUseProvider(AppModule.leads));
-
-    return PageScaffold(
-      title: 'Lead details',
-      actions: [
-        if (canEdit)
-          DetailMenu(
-            onEdit: () => context.push(Routes.leadEdit(id)),
-            deleteTitle: 'Delete lead?',
-            deleteMessage: '${lead.name} and all their follow-ups and notes will be removed.',
-            onDelete: () {
-              notifier.remove(id);
-              context.popOr(Routes.leads);
-              AppSnack.success(context, 'Lead deleted');
-            },
-          ),
-      ],
-      children: [
-        AppCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  InitialsAvatar(name: lead.name, size: 56),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(lead.name, style: AppText.sectionTitle),
-                        if (lead.company.isNotEmpty || lead.location.isNotEmpty)
-                          Text(lead.company.isNotEmpty ? lead.company : lead.location, style: AppText.label),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              Row(
-                children: [
-                  InkWell(
-                    borderRadius: BorderRadius.circular(999),
-                    onTap: () async {
-                      final s = await pickOption<LeadStatus>(
-                        context,
-                        title: 'Change status',
-                        options: LeadStatus.values,
-                        labelOf: (s) => s.label,
-                        selected: lead.status,
-                        colorOf: (s) => s.color,
-                      );
-                      if (s != null) {
-                        notifier.changeStatus(id, s);
-                        if (context.mounted) AppSnack.success(context, 'Status updated to ${s.label}');
-                      }
-                    },
-                    child: Row(
-                      children: [
-                        lead.status.badge,
-                        const SizedBox(width: 2),
-                        const Icon(Icons.expand_more_rounded, size: 18, color: AppColors.muted),
-                      ],
-                    ),
-                  ),
-                  const Spacer(),
-                  Text(ref.money(lead.estimatedValue), style: AppText.cardTitle),
-                ],
-              ),
-              const SizedBox(height: 16),
-              ContactActions(phone: lead.phone, email: lead.email),
-            ],
-          ),
-        ),
-        const SizedBox(height: 12),
-        if (canEdit && lead.status != LeadStatus.lost) _ConvertBanner(lead: lead),
-        const SizedBox(height: 12),
-        TabbedSection(
-          tabs: {
-            'Overview': (_) => _Overview(lead: lead),
-            'Follow-ups': (_) => _FollowUps(lead: lead),
-            'Notes': (_) => NotesSection(notes: lead.notes, onAdd: (t) => notifier.addNote(id, t)),
-            'Activity': (_) => _History(lead: lead),
-          },
-        ),
-      ],
-    );
+  void dispose() {
+    _note.dispose();
+    super.dispose();
   }
-}
 
-class _ConvertBanner extends ConsumerStatefulWidget {
-  const _ConvertBanner({required this.lead});
-  final Lead lead;
+  void _addNote() {
+    final text = _note.text.trim();
+    if (text.isEmpty) return;
+    ref
+        .read(leadsProvider.notifier)
+        .logNote(widget.leadId, text, ref.read(currentMemberProvider).id);
+    _note.clear();
+  }
 
-  @override
-  ConsumerState<_ConvertBanner> createState() => _ConvertBannerState();
-}
-
-class _ConvertBannerState extends ConsumerState<_ConvertBanner> {
-  bool _converting = false;
-
-  Future<void> _convert() async {
-    final lead = widget.lead;
-    final ok = await confirmDialog(
-      context,
-      title: 'Convert to client?',
-      message: '${lead.displayCompany} will be added to your clients, with a planned project holding their requirements, and this lead will be marked as Won.',
-      confirmLabel: 'Convert',
-      icon: Icons.swap_horiz_rounded,
+  Future<void> _convert(Lead lead) async {
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Convert to customer?'),
+        content: Text(
+          'This creates a customer record for ${lead.displayName} and marks the lead as won.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Convert'),
+          ),
+        ],
+      ),
     );
-    if (!ok || !mounted) return;
-
-    setState(() => _converting = true);
-    final result = await ref.read(leadsProvider.notifier).convertToClient(lead.id);
-    if (!mounted) return;
-    setState(() => _converting = false);
-
-    if (result == null) {
-      AppSnack.error(context, 'The client could not be saved, so nothing was converted. Check your connection and try again.');
-      return;
+    if (yes != true) return;
+    try {
+      await ref.read(leadsProvider.notifier).convert(lead, ref.read(currentMemberProvider).id);
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(const SnackBar(content: Text('Converted to customer.')));
+      }
+    } on BackendFailure catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+      }
     }
-    AppSnack.success(context, result.projectId == null ? '${lead.displayCompany} added to clients (the project could not be created)' : '${lead.displayCompany} is now a client');
-    context.push(Routes.client(result.clientId));
   }
 
   @override
   Widget build(BuildContext context) {
-    final lead = widget.lead;
-    final client = ref.watch(clientProvider(lead.convertedClientId));
+    final lead = ref.watch(
+      leadsProvider.select((l) => l.where((x) => x.id == widget.leadId).firstOrNull),
+    );
+    final members = ref.watch(membersProvider);
+    final business = ref.watch(businessProvider);
+    final now = ref.watch(nowProvider);
+    final notifier = ref.read(leadsProvider.notifier);
+    final me = ref.watch(currentMemberProvider);
 
-    // Already converted: say so, and link to what was made.
-    if (client != null) {
-      final project = ref.watch(projectProvider(lead.convertedProjectId));
-      return AppCard(
-        shadow: false,
-        color: AppColors.tint(AppColors.success, 0.08),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Converted to client', style: AppText.bodyStrong),
-            const SizedBox(height: 2),
-            Text(client.displayName, style: AppText.caption),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(child: AppButton.secondary(label: 'View client', compact: true, onPressed: () => context.push(Routes.client(client.id)))),
-                if (project != null) ...[
-                  const SizedBox(width: 8),
-                  Expanded(child: AppButton.secondary(label: 'View project', compact: true, onPressed: () => context.push(Routes.project(project.id)))),
-                ],
-              ],
-            ),
-          ],
+    if (lead == null) {
+      return Scaffold(
+        appBar: AppBar(),
+        body: const Padding(
+          padding: EdgeInsets.all(Gap.lg),
+          child: EmptyNote(title: 'Lead not found', body: 'It may have been removed.'),
         ),
       );
     }
 
-    return AppCard(
-      shadow: false,
-      color: AppColors.tint(AppColors.secondary, 0.06),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(lead.status == LeadStatus.won
-                ? 'Marked Won, but no client has been created yet.'
-                : 'Ready to work together? Convert this lead into a client.'),
+    final today = DateTime(now.year, now.month, now.day);
+    final late = lead.followUp != null && lead.stage.isOpen && lead.followUp!.isBefore(today);
+    String who(String id) =>
+        members.where((m) => m.id == id).map((m) => m.firstName).firstOrNull ?? 'Someone';
+
+    return Scaffold(
+      appBar: AppBar(
+        actions: [
+          TextButton(
+            onPressed: () => context.push('/leads/${lead.id}/edit'),
+            child: const Text('Edit'),
           ),
-          const SizedBox(width: 8),
-          AppButton(label: 'Convert', expand: false, compact: true, loading: _converting, onPressed: _converting ? null : _convert),
+          const SizedBox(width: Gap.sm),
         ],
       ),
-    );
-  }
-}
-
-class _Overview extends ConsumerWidget {
-  const _Overview({required this.lead});
-  final Lead lead;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final next = lead.status.isOpen ? lead.nextFollowUp : null;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (next != null)
-          AppCard(
-            margin: const EdgeInsets.only(bottom: 12),
-            shadow: false,
-            color: AppColors.tint(AppColors.warning, 0.08),
-            child: Row(
+      body: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(Gap.lg, 0, Gap.lg, Gap.xl),
+          child: Frame(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(next.type.icon, color: AppColors.warning),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('Next: ${next.type.label} · ${Fmt.relativeDay(next.at)}', style: AppText.bodyStrong),
-                      Text('${Fmt.time(next.at)}${next.note.isEmpty ? '' : ' · ${next.note}'}', style: AppText.caption),
+                Text(lead.name, style: Type.title),
+                if (lead.company.isNotEmpty)
+                  Text(lead.company, style: Type.small.copyWith(fontSize: 15)),
+                const SizedBox(height: Gap.sm),
+                Wrap(
+                  spacing: Gap.sm,
+                  runSpacing: Gap.xs,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    StatusLabel(lead.stage.label, color: leadStageColor(lead.stage)),
+                    Text(lead.source.label, style: Type.small),
+                    if (lead.archived) const StatusLabel('Archived'),
+                  ],
+                ),
+                const SizedBox(height: Gap.md),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Figure(
+                        lead.value > 0 ? money(lead.value, business.currency) : 'Not set',
+                        'Estimated value',
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Figure(
+                        lead.followUp == null ? 'None' : relativeDay(lead.followUp!, now),
+                        late ? 'Follow-up overdue' : 'Follow-up',
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: Gap.sm),
+                ContactButtons(phone: lead.phone, email: lead.email),
+                const SectionHeader('Stage'),
+                FilterChips<LeadStage>(
+                  options: [for (final s in LeadStage.values) (s, s.label)],
+                  selected: lead.stage,
+                  onSelected: (s) => notifier.moveTo(lead.id, s, me.id),
+                ),
+                const SectionHeader('Details'),
+                FactRow(
+                  'Owner',
+                  DropdownButton<String>(
+                    value: members.any((m) => m.id == lead.ownerId) ? lead.ownerId : null,
+                    hint: const Text('Unassigned'),
+                    underline: const SizedBox.shrink(),
+                    isDense: true,
+                    isExpanded: true,
+                    items: [
+                      for (final m in members.where((m) => m.active))
+                        DropdownMenuItem(value: m.id, child: Text(m.name)),
                     ],
+                    onChanged: (v) {
+                      final updated = lead.copyWith(ownerId: v);
+                      notifier.update(updated);
+                      notifier.logNote(lead.id, 'Assigned to ${who(v!)}', me.id);
+                      ref.read(alertsProvider).leadAssigned(updated);
+                    },
+                  ),
+                ),
+                FactRow(
+                  'Follow up on',
+                  SizedBox(
+                    width: 200,
+                    child: DateField(
+                      label: 'Follow-up date',
+                      value: lead.followUp,
+                      onChanged: (d) => notifier.update(
+                        d == null ? lead.copyWith(clearFollowUp: true) : lead.copyWith(followUp: d),
+                      ),
+                    ),
+                  ),
+                ),
+                FactRow(
+                  'Phone',
+                  Text(lead.phone.isEmpty ? 'Not added' : lead.phone, style: Type.body),
+                ),
+                FactRow(
+                  'Email',
+                  Text(lead.email.isEmpty ? 'Not added' : lead.email, style: Type.body),
+                ),
+                FactRow(
+                  'Added',
+                  Text(shortDate(lead.createdAt, now), style: Type.body),
+                  last: true,
+                ),
+                if (lead.notes.isNotEmpty) ...[
+                  const SectionHeader('Notes'),
+                  Text(lead.notes, style: Type.body),
+                ],
+                const SectionHeader('History'),
+                TextField(
+                  controller: _note,
+                  minLines: 1,
+                  maxLines: 3,
+                  textCapitalization: TextCapitalization.sentences,
+                  decoration: InputDecoration(
+                    hintText: 'Log a call, message or meeting',
+                    suffixIcon: TextButton(onPressed: _addNote, child: const Text('Add')),
+                  ),
+                  onSubmitted: (_) => _addNote(),
+                ),
+                const SizedBox(height: Gap.sm),
+                if (lead.history.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: Gap.md),
+                    child: Text('Nothing logged yet.', style: Type.small),
+                  )
+                else
+                  for (var i = 0; i < lead.history.length; i++)
+                    RuledRow(
+                      title: lead.history[i].text,
+                      subtitle:
+                          '${who(lead.history[i].byId)} · ${relativeDay(lead.history[i].at, now)}',
+                      last: i == lead.history.length - 1,
+                    ),
+                const SizedBox(height: Gap.lg),
+                if (lead.customerId != null)
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'This lead is now a customer.',
+                          style: Type.small.copyWith(
+                            color: Palette.moss,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: () => context.push('/customers/${lead.customerId}'),
+                        child: const Text('View customer'),
+                      ),
+                    ],
+                  )
+                else if (!lead.archived && lead.stage != LeadStage.lost)
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton(
+                      onPressed: () => _convert(lead),
+                      child: const Text('Convert to customer'),
+                    ),
+                  ),
+                const SizedBox(height: Gap.sm),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton(
+                    onPressed: () {
+                      notifier.update(lead.copyWith(archived: !lead.archived));
+                      if (!lead.archived) {
+                        context.pop();
+                      }
+                    },
+                    child: Text(lead.archived ? 'Restore lead' : 'Archive lead'),
                   ),
                 ),
               ],
             ),
           ),
-        InfoCard(
-          children: [
-            if (lead.email.isNotEmpty) InfoRow(icon: Icons.mail_outline_rounded, label: 'Email', value: lead.email),
-            InfoRow(icon: Icons.call_outlined, label: 'Phone', value: lead.phone),
-            if (lead.location.isNotEmpty) InfoRow(icon: Icons.place_outlined, label: 'Area', value: lead.location),
-            InfoRow(
-              icon: Icons.language_rounded,
-              label: 'Website',
-              value: lead.website.isEmpty ? 'None found' : lead.website,
-              onTap: webLink(lead.website) == null
-                  ? null
-                  : () async {
-                      final opened = await ref.read(urlOpenerProvider)(webLink(lead.website)!);
-                      if (!opened && context.mounted) AppSnack.error(context, 'Could not open the website.');
-                    },
-            ),
-            InfoRow(
-              label: 'Owner',
-              value: ref.watch(memberNameProvider(lead.ownerId)),
-              onTap: () async {
-                final pick = await showAssigneePicker(context, currentId: lead.ownerId, title: 'Lead owner');
-                if (pick != null) ref.read(leadsProvider.notifier).upsert(lead.copyWith(ownerId: pick.id));
-              },
-            ),
-            InfoRow(label: 'Service', value: lead.service.label),
-            InfoRow(label: 'Budget', value: lead.budget?.label ?? ''),
-            InfoRow(icon: lead.source.icon, label: 'Source', value: lead.source.label),
-            InfoRow(icon: Icons.calendar_today_rounded, label: 'Created', value: Fmt.date(lead.createdAt)),
-            InfoRow(icon: Icons.lightbulb_outline_rounded, label: 'Project overview', value: lead.interest),
-          ],
-        ),
-      ],
-    );
-  }
-}
-
-class _FollowUps extends ConsumerWidget {
-  const _FollowUps({required this.lead});
-  final Lead lead;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final items = [...lead.followUps]..sort((a, b) => a.at.compareTo(b.at));
-    final notifier = ref.read(leadsProvider.notifier);
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        AppButton.secondary(label: 'Schedule follow-up', icon: Icons.event_rounded, onPressed: () => _schedule(context, ref)),
-        const SizedBox(height: 20),
-        if (items.isEmpty)
-          const EmptyState(
-            icon: Icons.event_busy_rounded,
-            title: 'No follow-ups scheduled',
-            message: 'Schedule one so no lead goes cold.',
-            compact: true,
-          )
-        else
-          Timeline(
-            entries: [
-              for (final f in items)
-                TimelineEntry(
-                  title: '${f.type.label}${f.note.isEmpty ? '' : ': ${f.note}'}',
-                  subtitle: Fmt.dateTime(f.at),
-                  time: f.done ? 'Completed' : Fmt.relativeDay(f.at),
-                  color: f.done ? AppColors.success : (daysUntil(f.at) < 0 ? AppColors.danger : AppColors.primary),
-                  trailing: Checkbox(value: f.done, shape: const CircleBorder(), onChanged: (_) => notifier.toggleFollowUp(lead.id, f.id)),
-                ),
-            ],
-          ),
-      ],
-    );
-  }
-
-  void _schedule(BuildContext context, WidgetRef ref) {
-    final tomorrow = DateTime.now().add(const Duration(days: 1));
-    var type = FollowUpType.call;
-    DateTime? when = DateTime(tomorrow.year, tomorrow.month, tomorrow.day, 11);
-    final note = TextEditingController();
-    final key = GlobalKey<FormState>();
-
-    showAppSheet<void>(
-      context,
-      title: 'Schedule follow-up',
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setState) => Form(
-          key: key,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const FieldLabel('Type'),
-              FilterChipRow<FollowUpType>(
-                options: FollowUpType.values,
-                selected: type,
-                allLabel: null,
-                labelOf: (t) => t.label,
-                onSelected: (t) => setState(() => type = t ?? type),
-              ),
-              const SizedBox(height: 20),
-              AppDateField(
-                label: 'Date & time',
-                value: when,
-                withTime: true,
-                required: true,
-                firstDate: DateTime.now().subtract(const Duration(days: 1)),
-                onChanged: (d) => setState(() => when = d),
-              ),
-              const SizedBox(height: 20),
-              AppTextField(controller: note, label: 'Note', hint: 'What will you discuss?', maxLines: 2),
-              const SizedBox(height: 24),
-              AppButton(
-                label: 'Schedule',
-                onPressed: () {
-                  if (!key.currentState!.validate()) return;
-                  ref.read(leadsProvider.notifier).addFollowUp(lead.id, FollowUp(id: newId('fu'), at: when!, type: type, note: note.text.trim()));
-                  Navigator.pop(ctx);
-                  AppSnack.success(context, 'Follow-up scheduled');
-                },
-              ),
-            ],
-          ),
         ),
       ),
-    );
-  }
-}
-
-class _History extends StatelessWidget {
-  const _History({required this.lead});
-  final Lead lead;
-
-  @override
-  Widget build(BuildContext context) {
-    if (lead.history.isEmpty) {
-      return const EmptyState(icon: Icons.history_rounded, title: 'No activity yet', compact: true);
-    }
-    return Timeline(
-      entries: [for (final a in lead.history) TimelineEntry(title: a.title, subtitle: a.detail, time: Fmt.dateTime(a.at), color: a.kind.color)],
     );
   }
 }

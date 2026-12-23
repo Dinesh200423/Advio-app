@@ -1,149 +1,151 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
-import '../../app/router/routes.dart';
-import '../../app/theme/app_text.dart';
-import '../../core/components/components.dart';
-import '../../core/constants/app_colors.dart';
-import '../../core/constants/app_spacing.dart';
-import '../auth/auth_providers.dart';
+import '../../app/tokens.dart';
+import '../../data/backend/backend.dart';
+import '../../data/session.dart';
+import '../auth/auth_layout.dart';
 
-class _Slide {
-  const _Slide(this.icon, this.color, this.title, this.body);
-  final IconData icon;
-  final Color color;
-  final String title;
-  final String body;
-}
+const businessTypes = [
+  'Freelancer',
+  'Digital marketing agency',
+  'Photography studio',
+  'Web development agency',
+  'Interior design business',
+  'Other service business',
+];
 
-const _slides = [
-  _Slide(Icons.hub_rounded, AppColors.primary, 'Everything in one place',
-      'Leads, clients, projects, delivery checklists, invoices and expenses for the whole ADVIO team, instead of ten different tools.'),
-  _Slide(Icons.radar_rounded, AppColors.secondary, 'Never miss a follow-up',
-      'Every enquiry gets an owner and a follow-up, so nothing from the website, WhatsApp or Instagram slips through.'),
-  _Slide(Icons.insights_rounded, AppColors.success, 'Know your numbers',
-      'Clear invoices and milestone payments, with revenue, expenses and profit visible at a glance.'),
+const currencies = {
+  'INR': 'Indian rupee (₹)',
+  'USD': 'US dollar (\$)',
+  'EUR': 'Euro (€)',
+  'GBP': 'British pound (£)',
+  'AED': 'UAE dirham (AED)',
+};
+
+const timezones = [
+  'Asia/Kolkata',
+  'Asia/Dubai',
+  'Asia/Singapore',
+  'Europe/London',
+  'America/New_York',
+  'America/Los_Angeles',
+  'Australia/Sydney',
 ];
 
 class OnboardingScreen extends ConsumerStatefulWidget {
   const OnboardingScreen({super.key});
-
   @override
   ConsumerState<OnboardingScreen> createState() => _OnboardingScreenState();
 }
 
 class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
-  final _controller = PageController();
-  int _page = 0;
+  final _form = GlobalKey<FormState>();
+  final _name = TextEditingController();
+  final _phone = TextEditingController();
+  String _type = businessTypes.first;
+  String _currency = 'INR';
+  String _timezone = 'Asia/Kolkata';
 
   @override
   void dispose() {
-    _controller.dispose();
+    _name.dispose();
+    _phone.dispose();
     super.dispose();
   }
 
-  void _finish() {
-    ref.read(authProvider.notifier).finishOnboarding();
-    context.go(Routes.login);
-  }
+  bool _busy = false;
+  String? _error;
 
-  void _next() {
-    if (_page == _slides.length - 1) {
-      _finish();
-    } else {
-      _controller.nextPage(duration: const Duration(milliseconds: 300), curve: Curves.easeOut);
+  Future<void> _start() async {
+    if (_busy || !_form.currentState!.validate()) return;
+    final session = ref.read(sessionProvider);
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final business = ref
+          .read(businessProvider)
+          .copyWith(
+            name: _name.text.trim(),
+            type: _type,
+            currency: _currency,
+            timezone: _timezone,
+            phone: _phone.text.trim(),
+            email: session.email,
+          );
+      // Shown straight away; for a real account the server's copy replaces it once created.
+      ref.read(businessProvider.notifier).save(business);
+      await ref.read(sessionProvider.notifier).finishOnboarding(business);
+    } on BackendFailure catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final last = _page == _slides.length - 1;
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 520),
-            child: Column(
-              children: [
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(0, 8, 12, 0),
-                    child: AnimatedOpacity(
-                      opacity: last ? 0 : 1,
-                      duration: const Duration(milliseconds: 200),
-                      child: TextButton(onPressed: last ? null : _finish, child: const Text('Skip')),
-                    ),
-                  ),
-                ),
-                Expanded(
-                  child: PageView.builder(
-                    controller: _controller,
-                    itemCount: _slides.length,
-                    onPageChanged: (i) => setState(() => _page = i),
-                    itemBuilder: (_, i) => _SlideView(slide: _slides[i]),
-                  ),
-                ),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    for (var i = 0; i < _slides.length; i++)
-                      AnimatedContainer(
-                        duration: const Duration(milliseconds: 250),
-                        margin: const EdgeInsets.symmetric(horizontal: 4),
-                        width: i == _page ? 24 : 8,
-                        height: 8,
-                        decoration: BoxDecoration(
-                          color: i == _page ? AppColors.primary : AppColors.border,
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                      ),
-                  ],
-                ),
-                Padding(
-                  padding: const EdgeInsets.all(AppSpacing.page),
-                  child: AppButton(label: last ? 'Get started' : 'Next', onPressed: _next),
-                ),
-              ],
-            ),
+    return AuthLayout(
+      title: 'Set up your business',
+      subtitle: 'This takes a minute. You can change all of it later in Settings.',
+      children: [
+        Form(
+          key: _form,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              TextFormField(
+                controller: _name,
+                textCapitalization: TextCapitalization.words,
+                decoration: const InputDecoration(labelText: 'Business name'),
+                validator: (v) => requiredField(v, 'Enter your business name.'),
+                textInputAction: TextInputAction.next,
+              ),
+              const SizedBox(height: Gap.md),
+              DropdownButtonFormField<String>(
+                isExpanded: true,
+                initialValue: _type,
+                decoration: const InputDecoration(labelText: 'What kind of business is it?'),
+                items: [for (final t in businessTypes) DropdownMenuItem(value: t, child: Text(t))],
+                onChanged: (v) => setState(() => _type = v!),
+              ),
+              const SizedBox(height: Gap.md),
+              TextFormField(
+                controller: _phone,
+                keyboardType: TextInputType.phone,
+                decoration: const InputDecoration(labelText: 'Business phone (optional)'),
+              ),
+              const SizedBox(height: Gap.md),
+              DropdownButtonFormField<String>(
+                isExpanded: true,
+                initialValue: _currency,
+                decoration: const InputDecoration(labelText: 'Currency'),
+                items: [
+                  for (final c in currencies.entries)
+                    DropdownMenuItem(value: c.key, child: Text(c.value)),
+                ],
+                onChanged: (v) => setState(() => _currency = v!),
+              ),
+              const SizedBox(height: Gap.md),
+              DropdownButtonFormField<String>(
+                isExpanded: true,
+                initialValue: _timezone,
+                decoration: const InputDecoration(labelText: 'Time zone'),
+                items: [for (final t in timezones) DropdownMenuItem(value: t, child: Text(t))],
+                onChanged: (v) => setState(() => _timezone = v!),
+              ),
+              const SizedBox(height: Gap.lg),
+              FormError(_error),
+              FilledButton(
+                onPressed: _busy ? null : _start,
+                child: Text(_busy ? 'Setting up…' : 'Start 7-day free trial'),
+              ),
+            ],
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _SlideView extends StatelessWidget {
-  const _SlideView({required this.slide});
-  final _Slide slide;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 32),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Container(
-            width: 200,
-            height: 200,
-            decoration: BoxDecoration(color: AppColors.tint(slide.color, 0.08), shape: BoxShape.circle),
-            alignment: Alignment.center,
-            child: Container(
-              width: 128,
-              height: 128,
-              decoration: BoxDecoration(color: AppColors.tint(slide.color, 0.14), shape: BoxShape.circle),
-              child: Icon(slide.icon, size: 60, color: slide.color),
-            ),
-          ),
-          const SizedBox(height: 48),
-          Text(slide.title, style: AppText.pageTitle, textAlign: TextAlign.center),
-          const SizedBox(height: 12),
-          Text(slide.body, style: AppText.bodyLarge.copyWith(color: AppColors.muted), textAlign: TextAlign.center),
-        ],
-      ),
+      ],
     );
   }
 }

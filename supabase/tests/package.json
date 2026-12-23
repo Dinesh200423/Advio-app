@@ -1,0 +1,11 @@
+{
+  "name": "advio-backend-tests",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test --test-concurrency=1 \"*.test.mjs\" \"../functions/**/*.test.ts\""
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "latest"
+  }
+}
