@@ -128,6 +128,7 @@ class Seed {
     Customer(
       id: 'c1',
       name: 'Divya Krishnan',
+      stateCode: '33',
       company: 'Kreative Kids',
       phone: '+91 98840 22110',
       email: 'divya@kreativekids.in',
@@ -142,6 +143,7 @@ class Seed {
     Customer(
       id: 'c2',
       name: 'Suresh Pillai',
+      stateCode: '33',
       company: 'Pillai Traders',
       phone: '+91 98430 11002',
       email: 'suresh@pillaitraders.in',
@@ -151,6 +153,7 @@ class Seed {
     Customer(
       id: 'c3',
       name: 'Meera Joshi',
+      stateCode: '27',
       company: 'Joshi Studio',
       phone: '+91 99400 88776',
       email: 'meera@joshistudio.com',
@@ -159,6 +162,7 @@ class Seed {
     Customer(
       id: 'c4',
       name: 'Ganesh Rao',
+      stateCode: '33',
       company: 'Rao Foods',
       phone: '+91 98410 66554',
       address: 'Velachery, Chennai',
@@ -350,6 +354,20 @@ class Seed {
       taxRate: 18,
       items: const [LineItem(description: 'Hosting setup', rate: 6000)],
     ),
+  ];
+
+  List<CatalogItem> get catalog => const [
+    CatalogItem(
+      id: 'k1',
+      name: 'Business website',
+      description: 'Up to 5 pages, mobile friendly',
+      rate: 45000,
+      unit: 'project',
+      hsn: '998314',
+    ),
+    CatalogItem(id: 'k2', name: 'Logo and brand kit', rate: 15000, unit: 'project', hsn: '998391'),
+    CatalogItem(id: 'k3', name: 'Website care plan', rate: 2500, unit: 'month', hsn: '998313'),
+    CatalogItem(id: 'k4', name: 'Domain and hosting', rate: 6000, unit: 'year', hsn: '998315'),
   ];
 
   List<Expense> get expenses => [

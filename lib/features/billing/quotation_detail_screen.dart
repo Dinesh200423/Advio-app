@@ -9,6 +9,7 @@ import '../../data/collections.dart';
 import '../../data/lookup.dart';
 import '../../data/session.dart';
 import '../../domain/enums.dart';
+import '../../domain/tax.dart';
 import '../../ui/format.dart';
 import '../../ui/line_items.dart';
 import '../../ui/status.dart';
@@ -100,8 +101,7 @@ class QuotationDetailScreen extends ConsumerWidget {
                 for (var i = 0; i < q.items.length; i++)
                   RuledRow(
                     title: q.items[i].description,
-                    subtitle:
-                        '${q.items[i].quantity == q.items[i].quantity.roundToDouble() ? q.items[i].quantity.toStringAsFixed(0) : q.items[i].quantity} × ${money(q.items[i].rate, business.currency)}',
+                    subtitle: itemSubtitle(q.items[i], business.currency),
                     trailing: Text(money(q.items[i].amount, business.currency), style: Type.figure),
                     last: i == q.items.length - 1,
                   ),
@@ -110,7 +110,20 @@ class QuotationDetailScreen extends ConsumerWidget {
                   totals: q.totals,
                   currency: business.currency,
                   taxLabel: business.taxLabel,
+                  mode: taxModeFor(
+                    taxLabel: business.taxLabel,
+                    businessState: business.stateCode,
+                    placeOfSupply: q.placeOfSupply,
+                  ),
                 ),
+                if (q.placeOfSupply.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: Gap.xs),
+                    child: Text(
+                      'Place of supply: ${stateLabel(q.placeOfSupply)}',
+                      style: Type.micro,
+                    ),
+                  ),
                 if (q.terms.isNotEmpty) ...[
                   const SectionHeader('Terms'),
                   Text(q.terms, style: Type.small),
@@ -131,6 +144,7 @@ class QuotationDetailScreen extends ConsumerWidget {
                       items: q.items,
                       totals: q.totals,
                       terms: q.terms,
+                      placeOfSupply: q.placeOfSupply,
                     ),
                   ),
                 if (isDraft)

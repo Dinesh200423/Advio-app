@@ -62,11 +62,20 @@ List<LineItem> _items(Object? v) => [
       description: _str(i['description']),
       quantity: _num(i['quantity']),
       rate: _num(i['rate']),
+      hsn: _str(i['hsn']),
+      taxRate: i['tax_rate'] == null ? null : _num(i['tax_rate']),
     ),
 ];
 
 List<Map<String, dynamic>> _itemsRow(List<LineItem> items) => [
-  for (final i in items) {'description': i.description, 'quantity': i.quantity, 'rate': i.rate},
+  for (final i in items)
+    {
+      'description': i.description,
+      'quantity': i.quantity,
+      'rate': i.rate,
+      'hsn': i.hsn,
+      'tax_rate': i.taxRate,
+    },
 ];
 
 /// Paid, partly paid and overdue are worked out from payments, so only these are stored.
@@ -94,6 +103,10 @@ Business businessFromRow(Map<String, dynamic> r) => Business(
   quotePrefix: _str(r['quote_prefix']),
   invoicePrefix: _str(r['invoice_prefix']),
   terms: _str(r['terms']),
+  taxId: _str(r['tax_id']),
+  paymentDetails: _str(r['payment_details']),
+  logoPath: r['logo_path'] as String?,
+  stateCode: _str(r['state_code']),
 );
 
 Map<String, dynamic> businessPatch(Business b) => {
@@ -109,6 +122,10 @@ Map<String, dynamic> businessPatch(Business b) => {
   'quote_prefix': b.quotePrefix,
   'invoice_prefix': b.invoicePrefix,
   'terms': b.terms,
+  'tax_id': b.taxId,
+  'payment_details': b.paymentDetails,
+  'logo_path': b.logoPath,
+  'state_code': b.stateCode,
 };
 
 Subscription subscriptionFromRow(Map<String, dynamic> r) => Subscription(
@@ -187,6 +204,8 @@ final customerCodec = Codec<Customer>(
     createdAt: _parseDate(r['created_at'])!,
     archived: r['archived'] as bool? ?? false,
     leadId: r['lead_id'] as String?,
+    taxId: _str(r['tax_id']),
+    stateCode: _str(r['state_code']),
   ),
   insert: (c, business) => {
     'id': c.id,
@@ -205,6 +224,8 @@ Map<String, dynamic> customerPatch(Customer c) => {
   'address': c.address,
   'notes': c.notes,
   'archived': c.archived,
+  'tax_id': c.taxId,
+  'state_code': c.stateCode,
 };
 
 final projectCodec = Codec<Project>(
@@ -288,6 +309,7 @@ final quotationCodec = Codec<Quotation>(
     discount: _num(r['discount']),
     taxRate: _num(r['tax_rate']),
     terms: _str(r['terms']),
+    placeOfSupply: _str(r['place_of_supply']),
     status: _enum(QuotationStatus.values, r['status'], QuotationStatus.draft),
   ),
   insert: (q, business) => {'id': q.id, 'business_id': business, ...quotationPatch(q)},
@@ -302,6 +324,7 @@ Map<String, dynamic> quotationPatch(Quotation q) => {
   'discount': q.discount,
   'tax_rate': q.taxRate,
   'terms': q.terms,
+  'place_of_supply': q.placeOfSupply,
   'status': _quotationStatus(q.status),
 };
 
@@ -318,6 +341,7 @@ final invoiceCodec = Codec<Invoice>(
     discount: _num(r['discount']),
     taxRate: _num(r['tax_rate']),
     terms: _str(r['terms']),
+    placeOfSupply: _str(r['place_of_supply']),
     status: _enum(InvoiceStatus.values, r['status'], InvoiceStatus.draft),
   ),
   insert: (i, business) => {
@@ -337,6 +361,7 @@ Map<String, dynamic> invoicePatch(Invoice i) => {
   'discount': i.discount,
   'tax_rate': i.taxRate,
   'terms': i.terms,
+  'place_of_supply': i.placeOfSupply,
   'status': _invoiceStatus(i.status),
 };
 
@@ -407,3 +432,31 @@ final notificationCodec = Codec<AppNotification>(
   insert: (n, _) => throw UnsupportedError('Alerts are created by the server'),
   patch: (n) => {'read': n.read},
 );
+
+final catalogCodec = Codec<CatalogItem>(
+  table: 'catalog_items',
+  orderBy: 'name',
+  ascending: true,
+  fromRow: (r) => CatalogItem(
+    id: r['id'] as String,
+    name: _str(r['name']),
+    description: _str(r['description']),
+    rate: _num(r['rate']),
+    unit: _str(r['unit']),
+    hsn: _str(r['hsn']),
+    taxRate: r['tax_rate'] == null ? null : _num(r['tax_rate']),
+    archived: r['archived'] as bool? ?? false,
+  ),
+  insert: (c, business) => {'id': c.id, 'business_id': business, ...catalogPatch(c)},
+  patch: catalogPatch,
+);
+
+Map<String, dynamic> catalogPatch(CatalogItem c) => {
+  'name': c.name,
+  'description': c.description,
+  'rate': c.rate,
+  'unit': c.unit,
+  'hsn': c.hsn,
+  'tax_rate': c.taxRate,
+  'archived': c.archived,
+};

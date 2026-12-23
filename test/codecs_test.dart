@@ -9,7 +9,10 @@ import 'package:freelance_os/domain/enums.dart';
 /// The columns the database lets the app write, read straight from the migration, so the app
 /// and the grants can never drift apart unnoticed.
 Map<String, ({Set<String> insert, Set<String> update})> grantsFromMigration() {
-  final sql = File('supabase/migrations/20261223000200_security.sql').readAsStringSync();
+  final sql = [
+    for (final f in Directory('supabase/migrations').listSync().whereType<File>())
+      if (f.path.endsWith('.sql')) f.readAsStringSync(),
+  ].join('\n');
   final out = <String, ({Set<String> insert, Set<String> update})>{};
   final grant = RegExp(r'grant\s+(.*?)\s+on public\.(\w+) to authenticated;', dotAll: true);
   for (final m in grant.allMatches(sql)) {
@@ -19,7 +22,12 @@ Map<String, ({Set<String> insert, Set<String> update})> grantsFromMigration() {
       return c == null ? {} : c.group(1)!.split(',').map((s) => s.trim()).toSet();
     }
 
-    out[m.group(2)!] = (insert: cols('insert'), update: cols('update'));
+    // Column grants add up across migrations.
+    final before = out[m.group(2)!];
+    out[m.group(2)!] = (
+      insert: {...?before?.insert, ...cols('insert')},
+      update: {...?before?.update, ...cols('update')},
+    );
   }
   return out;
 }
@@ -49,6 +57,7 @@ void main() {
     check(invoiceCodec, seed.invoices.first);
     check(paymentCodec, seed.payments.first, patches: false);
     check(expenseCodec, seed.expenses.first);
+    check(catalogCodec, seed.catalog.first);
     check(memberCodec, seed.members.first, inserts: false);
     check(notificationCodec, seed.notifications.first, inserts: false);
     expect(

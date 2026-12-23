@@ -7,7 +7,9 @@ import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 
 import '../../domain/entities.dart';
+import '../../domain/tax.dart';
 import '../../ui/format.dart';
+import '../../ui/line_items.dart' show taxLines;
 
 /// Everything a printed quotation or invoice shows, gathered so the PDF code has no app state in it.
 class DocumentData {
@@ -21,6 +23,9 @@ class DocumentData {
     required this.totals,
     this.terms = '',
     this.paid,
+    this.logo,
+    this.paymentDetails = '',
+    this.placeOfSupply = '',
   });
 
   final String title;
@@ -36,6 +41,36 @@ class DocumentData {
 
   /// Set for invoices: how much has been paid so far, so the balance can be shown.
   final double? paid;
+
+  /// The business logo as an image file's bytes, if it has one.
+  final Uint8List? logo;
+
+  /// Shown at the bottom of invoices so customers know how to pay. Empty on quotations.
+  final String paymentDetails;
+
+  /// GST state code of where the sale is made.
+  final String placeOfSupply;
+
+  TaxMode get taxMode => taxModeFor(
+    taxLabel: business.taxLabel,
+    businessState: business.stateCode,
+    placeOfSupply: placeOfSupply,
+  );
+
+  DocumentData withLogo(Uint8List? bytes) => DocumentData(
+    title: title,
+    number: number,
+    business: business,
+    customer: customer,
+    dates: dates,
+    items: items,
+    totals: totals,
+    terms: terms,
+    paid: paid,
+    logo: bytes,
+    paymentDetails: paymentDetails,
+    placeOfSupply: placeOfSupply,
+  );
 
   String get fileName => '$number.pdf';
 }
@@ -86,6 +121,19 @@ Future<Uint8List> buildDocumentPdf(DocumentData d) async {
     ),
   );
 
+  // A damaged picture must never stop the document from being made.
+  pw.ImageProvider? logo;
+  if (d.logo != null) {
+    try {
+      logo = pw.MemoryImage(d.logo!);
+    } catch (_) {
+      logo = null;
+    }
+  }
+
+  // Only add the HSN/SAC column when at least one line has a code.
+  final showHsn = d.items.any((i) => i.hsn.isNotEmpty);
+
   final doc = pw.Document(title: '${d.title} ${d.number}', author: b.name);
   doc.addPage(
     pw.MultiPage(
@@ -97,16 +145,33 @@ Future<Uint8List> buildDocumentPdf(DocumentData d) async {
           crossAxisAlignment: pw.CrossAxisAlignment.start,
           mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
           children: [
-            pw.Column(
+            pw.Row(
               crossAxisAlignment: pw.CrossAxisAlignment.start,
               children: [
-                pw.Text(b.name, style: pw.TextStyle(fontSize: 16, fontWeight: pw.FontWeight.bold)),
-                if (b.address.isNotEmpty)
-                  pw.Text(b.address, style: const pw.TextStyle(fontSize: 9, color: grey)),
-                if (b.email.isNotEmpty)
-                  pw.Text(b.email, style: const pw.TextStyle(fontSize: 9, color: grey)),
-                if (b.phone.isNotEmpty)
-                  pw.Text(b.phone, style: const pw.TextStyle(fontSize: 9, color: grey)),
+                if (logo != null) ...[
+                  pw.SizedBox(width: 56, height: 56, child: pw.Image(logo, fit: pw.BoxFit.contain)),
+                  pw.SizedBox(width: 12),
+                ],
+                pw.Column(
+                  crossAxisAlignment: pw.CrossAxisAlignment.start,
+                  children: [
+                    pw.Text(
+                      b.name,
+                      style: pw.TextStyle(fontSize: 16, fontWeight: pw.FontWeight.bold),
+                    ),
+                    if (b.address.isNotEmpty)
+                      pw.Text(b.address, style: const pw.TextStyle(fontSize: 9, color: grey)),
+                    if (b.email.isNotEmpty)
+                      pw.Text(b.email, style: const pw.TextStyle(fontSize: 9, color: grey)),
+                    if (b.phone.isNotEmpty)
+                      pw.Text(b.phone, style: const pw.TextStyle(fontSize: 9, color: grey)),
+                    if (b.taxId.isNotEmpty)
+                      pw.Text(
+                        '${taxIdName(b.taxLabel)}: ${b.taxId}',
+                        style: pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold),
+                      ),
+                  ],
+                ),
               ],
             ),
             pw.Column(
@@ -138,6 +203,16 @@ Future<Uint8List> buildDocumentPdf(DocumentData d) async {
                   pw.Text(d.customer.address, style: const pw.TextStyle(fontSize: 10, color: grey)),
                 if (d.customer.email.isNotEmpty)
                   pw.Text(d.customer.email, style: const pw.TextStyle(fontSize: 10, color: grey)),
+                if (d.placeOfSupply.isNotEmpty)
+                  pw.Text(
+                    'Place of supply: ${stateLabel(d.placeOfSupply)}',
+                    style: const pw.TextStyle(fontSize: 10, color: grey),
+                  ),
+                if (d.customer.taxId.isNotEmpty)
+                  pw.Text(
+                    '${taxIdName(b.taxLabel)}: ${d.customer.taxId}',
+                    style: const pw.TextStyle(fontSize: 10),
+                  ),
               ],
             ),
             pw.Column(
@@ -156,12 +231,20 @@ Future<Uint8List> buildDocumentPdf(DocumentData d) async {
         ),
         pw.SizedBox(height: 24),
         pw.Table(
-          columnWidths: const {
-            0: pw.FlexColumnWidth(5),
-            1: pw.FlexColumnWidth(1),
-            2: pw.FlexColumnWidth(2),
-            3: pw.FlexColumnWidth(2),
-          },
+          columnWidths: showHsn
+              ? const {
+                  0: pw.FlexColumnWidth(4),
+                  1: pw.FlexColumnWidth(2),
+                  2: pw.FlexColumnWidth(1),
+                  3: pw.FlexColumnWidth(2),
+                  4: pw.FlexColumnWidth(2),
+                }
+              : const {
+                  0: pw.FlexColumnWidth(5),
+                  1: pw.FlexColumnWidth(1),
+                  2: pw.FlexColumnWidth(2),
+                  3: pw.FlexColumnWidth(2),
+                },
           border: const pw.TableBorder(
             horizontalInside: pw.BorderSide(color: line, width: 0.5),
             bottom: pw.BorderSide(color: line, width: 0.5),
@@ -173,6 +256,7 @@ Future<Uint8List> buildDocumentPdf(DocumentData d) async {
               ),
               children: [
                 cell('Description', strong: true),
+                if (showHsn) cell('HSN/SAC', strong: true),
                 cell('Qty', align: pw.TextAlign.right, strong: true),
                 cell('Rate', align: pw.TextAlign.right, strong: true),
                 cell('Amount', align: pw.TextAlign.right, strong: true),
@@ -182,6 +266,7 @@ Future<Uint8List> buildDocumentPdf(DocumentData d) async {
               pw.TableRow(
                 children: [
                   cell(i.description),
+                  if (showHsn) cell(i.hsn),
                   cell(
                     i.quantity == i.quantity.roundToDouble()
                         ? i.quantity.toStringAsFixed(0)
@@ -204,11 +289,7 @@ Future<Uint8List> buildDocumentPdf(DocumentData d) async {
                 totalLine('Subtotal', money(d.totals.subtotal, cur)),
                 if (d.totals.discount > 0)
                   totalLine('Discount', '-${money(d.totals.discount, cur)}'),
-                if (d.totals.taxRate > 0)
-                  totalLine(
-                    '${b.taxLabel} (${d.totals.taxRate.toStringAsFixed(d.totals.taxRate == d.totals.taxRate.roundToDouble() ? 0 : 2)}%)',
-                    money(d.totals.tax, cur),
-                  ),
+                ...taxLines<pw.Widget>(d.totals, b.taxLabel, d.taxMode, cur, totalLine),
                 pw.Divider(color: ink, thickness: 1),
                 totalLine('Total', money(d.totals.total, cur), strong: true),
                 if (d.paid != null && d.paid! > 0) ...[
@@ -223,6 +304,18 @@ Future<Uint8List> buildDocumentPdf(DocumentData d) async {
             ),
           ),
         ),
+        if (d.paymentDetails.trim().isNotEmpty) ...[
+          pw.SizedBox(height: 28),
+          pw.Text(
+            'Payment details',
+            style: pw.TextStyle(fontSize: 10, fontWeight: pw.FontWeight.bold),
+          ),
+          pw.SizedBox(height: 3),
+          pw.Text(
+            d.paymentDetails.trim(),
+            style: const pw.TextStyle(fontSize: 9, color: grey, lineSpacing: 2),
+          ),
+        ],
         if (d.terms.isNotEmpty) ...[
           pw.SizedBox(height: 28),
           pw.Text('Terms', style: pw.TextStyle(fontSize: 10, fontWeight: pw.FontWeight.bold)),

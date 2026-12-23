@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../data/logo.dart';
 import 'document_pdf.dart';
 
 /// Builds the PDF when pressed, so nothing is generated for documents nobody downloads.
@@ -20,7 +21,9 @@ class _DownloadPdfButtonState extends ConsumerState<DownloadPdfButton> {
     final share = ref.read(pdfSharerProvider);
     setState(() => _busy = true);
     try {
-      final data = widget.data();
+      // The logo is a nice-to-have: if it cannot be loaded the PDF is still made without it.
+      final logo = await ref.read(logoProvider.future).catchError((_) => null);
+      final data = widget.data().withLogo(logo);
       await share(await buildDocumentPdf(data), data.fileName);
     } catch (_) {
       messenger.showSnackBar(const SnackBar(content: Text('Could not create the PDF. Try again.')));

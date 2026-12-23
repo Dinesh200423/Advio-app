@@ -72,6 +72,8 @@
 		<string>tel</string>
 		<string>mailto</string>
 	</array>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Choose a picture of your business logo to print on quotations and invoices.</string>
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>

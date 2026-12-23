@@ -7,6 +7,7 @@ import '../../data/billing.dart';
 import '../../data/collections.dart';
 import '../../data/session.dart';
 import '../../domain/enums.dart';
+import '../../domain/tax.dart';
 import '../../ui/contact_buttons.dart';
 import '../../ui/format.dart';
 import '../../ui/status.dart';
@@ -113,6 +114,12 @@ class _CustomerDetailScreenState extends ConsumerState<CustomerDetailScreen> {
                 FactRow('Phone', Text(customer.phone.isEmpty ? 'Not added' : customer.phone)),
                 FactRow('Email', Text(customer.email.isEmpty ? 'Not added' : customer.email)),
                 FactRow('Address', Text(customer.address.isEmpty ? 'Not added' : customer.address)),
+                FactRow(
+                  taxIdName(ref.watch(businessProvider).taxLabel),
+                  Text(customer.taxId.isEmpty ? 'Not added' : customer.taxId),
+                ),
+                if (customer.stateCode.isNotEmpty)
+                  FactRow('State', Text(stateLabel(customer.stateCode))),
                 FactRow('Customer since', Text(shortDate(customer.createdAt, now)), last: true),
                 if (customer.notes.isNotEmpty) ...[
                   const SectionHeader('Notes'),

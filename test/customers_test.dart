@@ -35,12 +35,12 @@ void main() {
 
   testWidgets('a new customer needs only a name and opens its page', (tester) async {
     final container = await pumpDemo(tester, '/customers/new');
-    await tester.tap(find.text('Save customer'));
+    await tapVisible(tester, find.text('Save customer'));
     await tester.pumpAndSettle();
     expect(find.text('Enter the contact name.'), findsOneWidget);
 
     await tester.enterText(find.widgetWithText(TextFormField, 'Contact name'), 'Nisha Rao');
-    await tester.tap(find.text('Save customer'));
+    await tapVisible(tester, find.text('Save customer'));
     await tester.pumpAndSettle();
     expect(container.read(customersProvider).first.name, 'Nisha Rao');
     expect(find.text('Nisha Rao'), findsWidgets);
@@ -52,7 +52,7 @@ void main() {
     final before = container.read(customersProvider).length;
     await tester.enterText(find.widgetWithText(TextFormField, 'Contact name'), 'Rahul Menon');
     await tester.enterText(find.widgetWithText(TextFormField, 'Phone'), '98765 43210');
-    await tester.tap(find.text('Save customer'));
+    await tapVisible(tester, find.text('Save customer'));
     await tester.pumpAndSettle();
     expect(find.textContaining('Lead: Rahul Menon'), findsOneWidget);
     await tester.tap(find.text('Go back'));

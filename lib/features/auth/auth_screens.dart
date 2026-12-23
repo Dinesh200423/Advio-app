@@ -38,8 +38,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with _Submitting {
   final _form = GlobalKey<FormState>();
   final _email = TextEditingController();
   final _password = TextEditingController();
-  bool _hidden = true;
-
   @override
   void dispose() {
     _email.dispose();
@@ -73,19 +71,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with _Submitting {
                   textInputAction: TextInputAction.next,
                 ),
                 const SizedBox(height: Gap.md),
-                TextFormField(
+                PasswordField(
                   controller: _password,
-                  obscureText: _hidden,
-                  autofillHints: const [AutofillHints.password],
-                  decoration: InputDecoration(
-                    labelText: 'Password',
-                    suffixIcon: TextButton(
-                      onPressed: () => setState(() => _hidden = !_hidden),
-                      child: Text(_hidden ? 'Show' : 'Hide'),
-                    ),
-                  ),
                   validator: passwordField,
-                  onFieldSubmitted: (_) => _submit(),
+                  onSubmitted: (_) => _submit(),
                 ),
                 const SizedBox(height: Gap.sm),
                 Align(
@@ -186,16 +175,12 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> with _Submittin
                   textInputAction: TextInputAction.next,
                 ),
                 const SizedBox(height: Gap.md),
-                TextFormField(
+                PasswordField(
                   controller: _password,
-                  obscureText: true,
                   autofillHints: const [AutofillHints.newPassword],
-                  decoration: const InputDecoration(
-                    labelText: 'Password',
-                    helperText: 'At least 8 characters.',
-                  ),
+                  helperText: 'At least 8 characters.',
                   validator: passwordField,
-                  onFieldSubmitted: (_) => _submit(),
+                  onSubmitted: (_) => _submit(),
                 ),
                 const SizedBox(height: Gap.md),
                 CheckboxListTile(
@@ -387,24 +372,20 @@ class _NewPasswordScreenState extends ConsumerState<NewPasswordScreen> with _Sub
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              TextFormField(
+              PasswordField(
                 controller: _password,
-                obscureText: true,
+                label: 'New password',
                 autofillHints: const [AutofillHints.newPassword],
-                decoration: const InputDecoration(
-                  labelText: 'New password',
-                  helperText: 'At least 8 characters.',
-                ),
+                helperText: 'At least 8 characters.',
                 validator: passwordField,
                 textInputAction: TextInputAction.next,
               ),
               const SizedBox(height: Gap.md),
-              TextFormField(
+              PasswordField(
                 controller: _again,
-                obscureText: true,
-                decoration: const InputDecoration(labelText: 'Type it again'),
+                label: 'Type it again',
                 validator: (v) => v == _password.text ? null : 'The two passwords are different.',
-                onFieldSubmitted: (_) => _submit(),
+                onSubmitted: (_) => _submit(),
               ),
               const SizedBox(height: Gap.lg),
               FormError(error),

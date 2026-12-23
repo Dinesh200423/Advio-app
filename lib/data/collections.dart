@@ -191,6 +191,15 @@ class Expenses extends Collection<Expense> {
   List<Expense> initial() => seeded((s) => s.expenses);
 }
 
+class Catalog extends Collection<CatalogItem> {
+  @override
+  String idOf(CatalogItem item) => item.id;
+  @override
+  Codec<CatalogItem> get codec => catalogCodec;
+  @override
+  List<CatalogItem> initial() => seeded((s) => s.catalog);
+}
+
 class Leads extends Collection<Lead> {
   @override
   String idOf(Lead item) => item.id;
@@ -424,6 +433,7 @@ final projectsProvider = NotifierProvider<Projects, List<Project>>(Projects.new)
 final tasksProvider = NotifierProvider<Tasks, List<Task>>(Tasks.new);
 final quotationsProvider = NotifierProvider<Quotations, List<Quotation>>(Quotations.new);
 final invoicesProvider = NotifierProvider<Invoices, List<Invoice>>(Invoices.new);
+final catalogProvider = NotifierProvider<Catalog, List<CatalogItem>>(Catalog.new);
 final expensesProvider = NotifierProvider<Expenses, List<Expense>>(Expenses.new);
 final paymentsProvider = NotifierProvider<Payments, List<Payment>>(Payments.new);
 final notificationsProvider = NotifierProvider<Notifications, List<AppNotification>>(
@@ -443,6 +453,7 @@ Future<void> refreshAll(Ref ref) async {
     ref.read(quotationsProvider.notifier).reload(),
     ref.read(invoicesProvider.notifier).reload(),
     ref.read(expensesProvider.notifier).reload(),
+    ref.read(catalogProvider.notifier).reload(),
     ref.read(paymentsProvider.notifier).reload(),
     ref.read(notificationsProvider.notifier).reload(),
   ]);

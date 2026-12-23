@@ -32,6 +32,13 @@ void main() {
     await tester.enterText(find.widgetWithText(TextFormField, 'Your name'), 'Asha Nair');
     await tester.enterText(find.widgetWithText(TextFormField, 'Email'), 'asha@example.com');
     await tester.enterText(find.widgetWithText(TextFormField, 'Password'), 'longenough1');
+    // The eye button reveals the password and hides it again.
+    expect(find.byTooltip('Show password'), findsOneWidget);
+    await tester.tap(find.byTooltip('Show password'));
+    await tester.pump();
+    expect(find.byTooltip('Hide password'), findsOneWidget);
+    await tester.tap(find.byTooltip('Hide password'));
+    await tester.pump();
     await tapVisible(tester, find.widgetWithText(FilledButton, 'Create account'));
     expect(find.text('Agree to the terms to create an account.'), findsOneWidget);
     expect(find.text('Check your email'), findsNothing);
@@ -43,6 +50,18 @@ void main() {
     await tester.tap(find.text('I have confirmed my email'));
     await tester.pumpAndSettle();
     await tester.enterText(find.widgetWithText(TextFormField, 'Business name'), 'Asha Photography');
+    // Business details for bills: the tax number is checked, and a logo is optional.
+    expect(find.text('Add logo'), findsOneWidget);
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Business address (optional)'),
+      '12 Mount Road, Chennai',
+    );
+    await tapVisible(tester, find.byType(SwitchListTile));
+    final gstin = find.widgetWithText(TextFormField, 'GSTIN (optional)');
+    await tester.enterText(gstin, '12345');
+    await tapVisible(tester, find.text('Start 7-day free trial'));
+    expect(find.text('A GSTIN has 15 characters, like 33ABCDE1234F1Z5.'), findsOneWidget);
+    await tester.enterText(gstin, '33abcde1234f1z5');
     await tapVisible(tester, find.text('Start 7-day free trial'));
 
     expect(container.read(sessionProvider).stage, Stage.ready);

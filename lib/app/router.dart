@@ -6,6 +6,9 @@ import '../data/session.dart';
 import '../features/team/team_screen.dart';
 import '../features/team/member_form_screen.dart';
 import '../features/expenses/expenses_screen.dart';
+import '../features/import_data/import_screen.dart';
+import '../features/catalog/catalog_screen.dart';
+import '../features/search/search_screen.dart';
 import '../features/expenses/expense_form_screen.dart';
 import '../features/settings/settings_screen.dart';
 import '../features/subscription/locked_screen.dart';
@@ -99,7 +102,13 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (_, _, shell) => AppShell(shell: shell),
         branches: [
           StatefulShellBranch(
-            routes: [GoRoute(path: '/', pageBuilder: (_, _) => page(const DashboardScreen()))],
+            routes: [
+              GoRoute(
+                path: '/',
+                pageBuilder: (_, _) => page(const DashboardScreen()),
+                routes: [GoRoute(path: 'search', builder: (_, _) => const SearchScreen())],
+              ),
+            ],
           ),
           StatefulShellBranch(
             routes: [
@@ -271,6 +280,18 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
         ],
       ),
+      GoRoute(
+        path: '/catalog',
+        builder: (_, _) => const CatalogScreen(),
+        routes: [
+          GoRoute(path: 'new', builder: (_, _) => const CatalogFormScreen()),
+          GoRoute(
+            path: ':id',
+            builder: (_, s) => CatalogFormScreen(itemId: s.pathParameters['id']),
+          ),
+        ],
+      ),
+      GoRoute(path: '/import', builder: (_, _) => const ImportScreen()),
       GoRoute(path: '/subscription', builder: (_, _) => const SubscriptionScreen()),
       GoRoute(path: '/settings', builder: (_, _) => const SettingsScreen()),
     ],

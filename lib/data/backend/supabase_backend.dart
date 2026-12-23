@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:supabase_flutter/supabase_flutter.dart' as sb;
 
@@ -41,10 +42,22 @@ class SupabaseBackend implements Backend {
   Future<T> _guard<T>(Future<T> Function() run) async {
     try {
       return await run();
+    } on sb.AuthRetryableFetchException {
+      // The request never reached the server: no signal, DNS or a blocking VPN or ad filter.
+      throw const BackendFailure(
+        'Could not reach the server. Check your internet connection and try again.',
+      );
     } on sb.AuthException catch (e) {
       throw BackendFailure(explainAuthError(e.message, e.statusCode, e.code), code: e.code);
     } on sb.PostgrestException catch (e) {
       throw BackendFailure(explainDbError(e.message, e.code), code: e.code);
+    } on sb.StorageException catch (e) {
+      throw BackendFailure(
+        e.statusCode == '413'
+            ? 'That picture is too big. Choose one under 1 MB.'
+            : 'Could not save the picture. Check your connection and try again.',
+        code: e.statusCode,
+      );
     } on sb.FunctionException catch (e) {
       final details = e.details;
       final message = details is Map && details['error'] is String
@@ -87,6 +100,13 @@ class SupabaseBackend implements Backend {
       data: {'name': name},
       emailRedirectTo: BackendConfig.redirectUrl,
     );
+    // An address that already has an account gets a look-alike success with no identities, so
+    // the server does not reveal which emails exist. Say so instead of waiting for an email.
+    if (r.user?.identities?.isEmpty ?? false) {
+      throw const BackendFailure(
+        'An account with this email already exists. Sign in instead, or reset your password.',
+      );
+    }
     return r.session == null ? null : _user(r.user);
   });
 
@@ -169,6 +189,22 @@ class SupabaseBackend implements Backend {
       _guard(() => _client.rpc(function, params: params));
 
   @override
+  Future<void> uploadFile(String bucket, String path, Uint8List bytes, String contentType) =>
+      _guard(
+        () => _client.storage
+            .from(bucket)
+            .uploadBinary(path, bytes, fileOptions: sb.FileOptions(contentType: contentType)),
+      );
+
+  @override
+  Future<Uint8List> downloadFile(String bucket, String path) =>
+      _guard(() => _client.storage.from(bucket).download(path));
+
+  @override
+  Future<void> removeFile(String bucket, String path) =>
+      _guard(() => _client.storage.from(bucket).remove([path]));
+
+  @override
   Future<Map<String, dynamic>> invoke(String function, Map<String, dynamic> body) =>
       _guard(() async {
         final r = await _client.functions.invoke(function, body: body);
@@ -240,7 +276,7 @@ String explainAuthError(String message, String? status, [String? code]) {
   if (m.contains('already registered')) {
     return 'An account with this email already exists. Sign in instead.';
   }
-  if (m.contains('password')) return message;
+  if (m.startsWith('password should')) return message;
   if (status == '429') return 'Too many attempts. Wait a minute and try again.';
   return 'Could not sign in right now. Try again in a moment.';
 }

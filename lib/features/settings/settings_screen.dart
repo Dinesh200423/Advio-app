@@ -4,7 +4,12 @@ import 'package:go_router/go_router.dart';
 
 import '../../app/tokens.dart';
 import '../../data/collections.dart';
+import '../../data/backend/backend.dart';
+import '../../data/logo.dart';
 import '../../data/session.dart';
+import '../../domain/tax.dart';
+import '../../ui/state_picker.dart';
+import '../../ui/logo_picker.dart';
 import '../../domain/permissions.dart';
 import '../../ui/widgets.dart';
 import '../auth/auth_layout.dart' show emailField, requiredField;
@@ -28,6 +33,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   late final _quotePrefix = TextEditingController(text: _b.quotePrefix);
   late final _invoicePrefix = TextEditingController(text: _b.invoicePrefix);
   late final _terms = TextEditingController(text: _b.terms);
+  late final _taxId = TextEditingController(text: _b.taxId);
+  late String _state = knownState(_b.stateCode);
+  late final _payment = TextEditingController(text: _b.paymentDetails);
+  bool _logoBusy = false;
   late String _type = businessTypes.contains(_b.type) ? _b.type : businessTypes.last;
   late String _currency = currencies.containsKey(_b.currency) ? _b.currency : 'INR';
   late String _timezone = timezones.contains(_b.timezone) ? _b.timezone : timezones.first;
@@ -46,6 +55,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       _quotePrefix,
       _invoicePrefix,
       _terms,
+      _taxId,
+      _payment,
     ]) {
       c.dispose();
     }
@@ -70,9 +81,29 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             quotePrefix: _quotePrefix.text.trim().toUpperCase(),
             invoicePrefix: _invoicePrefix.text.trim().toUpperCase(),
             terms: _terms.text.trim(),
+            taxId: cleanTaxId(_taxId.text),
+            stateCode: _state.isNotEmpty ? _state : stateFromGstin(_taxId.text),
+            paymentDetails: _payment.text.trim(),
           ),
         );
     _leave();
+  }
+
+  Future<void> _run(Future<void> Function() change) async {
+    setState(() => _logoBusy = true);
+    try {
+      await change();
+    } on BackendFailure catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+    } finally {
+      if (mounted) setState(() => _logoBusy = false);
+    }
+  }
+
+  Future<void> _pickLogo() async {
+    final image = await ref.read(logoPickerProvider)();
+    if (image == null) return;
+    await _run(() => ref.read(logoProvider.notifier).set(image));
   }
 
   /// Back to where the person came from, or to More when the page was opened directly.
@@ -116,6 +147,19 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  const SectionHeader('Logo'),
+                  LogoPicker(
+                    bytes: ref.watch(logoProvider).value,
+                    busy: _logoBusy,
+                    onPick: _pickLogo,
+                    onRemove: () => _run(ref.read(logoProvider.notifier).remove),
+                  ),
+                  const SizedBox(height: Gap.xs),
+                  const Text(
+                    'Printed at the top of quotations and invoices. A square or wide picture under 1 MB works best.',
+                    style: Type.micro,
+                  ),
+                  const SectionHeader('Business'),
                   TextFormField(
                     controller: _name,
                     textCapitalization: TextCapitalization.words,
@@ -178,6 +222,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       Expanded(
                         child: TextFormField(
                           controller: _taxLabel,
+                          onChanged: (_) => setState(() {}),
                           decoration: const InputDecoration(labelText: 'Tax name'),
                           validator: (v) => requiredField(v, 'Enter a name, such as GST.'),
                         ),
@@ -195,6 +240,43 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         ),
                       ),
                     ],
+                  ),
+                  const SizedBox(height: Gap.md),
+                  TextFormField(
+                    controller: _taxId,
+                    textCapitalization: TextCapitalization.characters,
+                    decoration: InputDecoration(
+                      labelText: '${taxIdName(_taxLabel.text)} (optional)',
+                      helperText: 'Printed on your quotations and invoices. Leave blank if you are not registered.',
+                      helperMaxLines: 2,
+                    ),
+                    validator: (v) => validateTaxId(v, taxLabel: _taxLabel.text),
+                    onChanged: (v) {
+                      final found = stateFromGstin(v);
+                      if (found.isNotEmpty && found != _state) setState(() => _state = found);
+                    },
+                  ),
+                  if (_taxLabel.text.trim().toUpperCase() == 'GST') ...[
+                    const SizedBox(height: Gap.md),
+                    StatePicker(
+                      label: 'Your state',
+                      value: _state,
+                      helper: 'Decides whether GST is shown as CGST + SGST (same state) or IGST (other states).',
+                      onChanged: (v) => setState(() => _state = v),
+                    ),
+                  ],
+                  const SectionHeader('Payment details on invoices'),
+                  TextFormField(
+                    controller: _payment,
+                    maxLines: 4,
+                    textCapitalization: TextCapitalization.sentences,
+                    decoration: const InputDecoration(
+                      labelText: 'How customers pay you',
+                      helperText:
+                          'For example your UPI ID and bank account. Printed on every invoice.',
+                      helperMaxLines: 2,
+                      alignLabelWithHint: true,
+                    ),
                   ),
                   const SectionHeader('Numbering and terms'),
                   Row(

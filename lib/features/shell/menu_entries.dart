@@ -16,6 +16,8 @@ class MenuEntry {
 List<MenuEntry> menuEntriesFor(Role role) => [
   if (role.canSeeReports) const MenuEntry('Reports', '/reports', Palette.ink),
   if (role.canSeeMoney) const MenuEntry('Expenses', '/expenses', Color(0xFFDC2626)),
+  if (role.canSeeMoney) const MenuEntry('Item catalogue', '/catalog', Palette.slate),
+  if (role.canSeeMoney) const MenuEntry('Import from a file', '/import', Palette.olive),
   if (role.canManageTeam) const MenuEntry('Team', '/team', Palette.ink),
   if (role.canEditSettings) const MenuEntry('Business settings', '/settings', Palette.graphite),
   if (role.canManageSubscription) const MenuEntry('Subscription', '/subscription', Palette.olive),

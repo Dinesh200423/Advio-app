@@ -37,7 +37,9 @@ Future<ProviderContainer> pumpDemo(
 
 /// Scrolls the control into view first, since real pages are taller than the test screen.
 Future<void> tapVisible(WidgetTester tester, Finder finder) async {
-  await tester.ensureVisible(finder.first);
+  await tester.pumpAndSettle(); // let any scrolling from typing finish first
+  // Centre it, so the floating bottom bar never covers it.
+  await Scrollable.ensureVisible(tester.element(finder.first), alignment: 0.5);
   await tester.pumpAndSettle();
   await tester.tap(finder.first);
   await tester.pumpAndSettle();

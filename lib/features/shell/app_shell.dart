@@ -69,6 +69,13 @@ class _AppShellState extends ConsumerState<AppShell> {
                 ),
               ),
               title: const Wordmark(size: 15),
+              actions: [
+                IconButton(
+                  tooltip: 'Search',
+                  icon: const Icon(Icons.search_rounded, size: 26),
+                  onPressed: () => context.push('/search'),
+                ),
+              ],
             ),
       drawer: onTabRoot ? const AppDrawer() : null,
       body: shell,

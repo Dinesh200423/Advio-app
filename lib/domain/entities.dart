@@ -1,4 +1,5 @@
 import 'enums.dart';
+import 'tax.dart';
 
 class Business {
   const Business({
@@ -14,6 +15,10 @@ class Business {
     this.quotePrefix = 'QT',
     this.invoicePrefix = 'INV',
     this.terms = '',
+    this.taxId = '',
+    this.paymentDetails = '',
+    this.logoPath,
+    this.stateCode = '',
   });
 
   final String name;
@@ -29,6 +34,18 @@ class Business {
   final String invoicePrefix;
   final String terms;
 
+  /// Tax registration number printed on documents, such as the GSTIN in India. Blank if not registered.
+  final String taxId;
+
+  /// Where customers should pay (UPI id, bank account), printed on invoices.
+  final String paymentDetails;
+
+  /// Where the logo file is kept on the server. Null when there is no logo.
+  final String? logoPath;
+
+  /// GST state code (like 33 for Tamil Nadu). Decides CGST + SGST or IGST on a bill.
+  final String stateCode;
+
   Business copyWith({
     String? name,
     String? type,
@@ -42,6 +59,11 @@ class Business {
     String? quotePrefix,
     String? invoicePrefix,
     String? terms,
+    String? taxId,
+    String? paymentDetails,
+    String? logoPath,
+    String? stateCode,
+    bool clearLogo = false,
   }) => Business(
     name: name ?? this.name,
     type: type ?? this.type,
@@ -55,6 +77,10 @@ class Business {
     quotePrefix: quotePrefix ?? this.quotePrefix,
     invoicePrefix: invoicePrefix ?? this.invoicePrefix,
     terms: terms ?? this.terms,
+    taxId: taxId ?? this.taxId,
+    paymentDetails: paymentDetails ?? this.paymentDetails,
+    logoPath: clearLogo ? null : (logoPath ?? this.logoPath),
+    stateCode: stateCode ?? this.stateCode,
   );
 }
 
@@ -213,6 +239,8 @@ class Customer {
     this.archived = false,
     this.leadId,
     this.history = const [],
+    this.taxId = '',
+    this.stateCode = '',
   });
 
   final String id;
@@ -227,6 +255,12 @@ class Customer {
   final bool archived;
   final String? leadId;
 
+  /// The customer's own tax number (GSTIN), shown on invoices to businesses.
+  final String taxId;
+
+  /// GST state code of the customer, used as the place of supply on new bills.
+  final String stateCode;
+
   String get displayName => company.isEmpty ? name : company;
 
   Customer copyWith({
@@ -238,6 +272,8 @@ class Customer {
     String? notes,
     List<Interaction>? history,
     bool? archived,
+    String? taxId,
+    String? stateCode,
   }) => Customer(
     id: id,
     name: name ?? this.name,
@@ -250,6 +286,8 @@ class Customer {
     createdAt: createdAt,
     archived: archived ?? this.archived,
     leadId: leadId,
+    taxId: taxId ?? this.taxId,
+    stateCode: stateCode ?? this.stateCode,
   );
 }
 
@@ -361,29 +399,61 @@ class Task {
 }
 
 class LineItem {
-  const LineItem({required this.description, this.quantity = 1, this.rate = 0});
+  const LineItem({
+    required this.description,
+    this.quantity = 1,
+    this.rate = 0,
+    this.hsn = '',
+    this.taxRate,
+  });
   final String description;
   final double quantity;
   final double rate;
+
+  /// HSN (goods) or SAC (services) code. Blank if not given.
+  final String hsn;
+
+  /// This line's own tax rate. Null means "use the document's rate".
+  final double? taxRate;
+
   double get amount => quantity * rate;
 }
 
+double _round2(double v) => (v * 100).roundToDouble() / 100;
+
 /// Subtotal, discount, tax and total for a list of line items. Quotations and invoices share it.
+///
+/// The discount is shared across the lines in proportion to their amounts, then each line is taxed
+/// at its own rate (or [taxRate], the document's rate, if it has none). The database does the same sum.
 class Totals {
-  Totals(List<LineItem> items, double discount, double taxRate)
-    : subtotal = items.fold(0, (sum, i) => sum + i.amount),
-      discount = discount,
-      taxRate = taxRate {
-    final taxable = (subtotal - discount).clamp(0, double.infinity);
-    tax = taxable * taxRate / 100;
+  Totals(this.items, this.discount, this.taxRate)
+    : subtotal = items.fold(0, (sum, i) => sum + i.amount) {
+    final taxable = (subtotal - discount).clamp(0, double.infinity).toDouble();
+    final keep = subtotal > 0 ? taxable / subtotal : 0;
+    final full = items.fold<double>(0, (s, i) => s + i.amount * (i.taxRate ?? taxRate) / 100);
+    tax = _round2(full * keep);
     total = taxable + tax;
   }
 
+  final List<LineItem> items;
   final double subtotal;
   final double discount;
+
+  /// The document's own rate, used for lines that have no rate of their own.
   final double taxRate;
   late final double tax;
   late final double total;
+
+  /// The single rate every taxed line uses, or null if lines differ (or nothing is taxed).
+  double? get uniformRate {
+    final rates = {for (final i in items) i.taxRate ?? taxRate};
+    return rates.length == 1 && rates.first > 0 ? rates.first : null;
+  }
+
+  /// CGST and SGST are half each (SGST takes the odd paisa); IGST is the whole tax.
+  double cgst(TaxMode m) => m == TaxMode.intra ? _round2(tax / 2) : 0;
+  double sgst(TaxMode m) => m == TaxMode.intra ? tax - cgst(m) : 0;
+  double igst(TaxMode m) => m == TaxMode.inter ? tax : 0;
 }
 
 class Quotation {
@@ -397,6 +467,7 @@ class Quotation {
     this.discount = 0,
     this.taxRate = 0,
     this.terms = '',
+    this.placeOfSupply = '',
     this.status = QuotationStatus.draft,
   });
 
@@ -409,6 +480,9 @@ class Quotation {
   final double discount;
   final double taxRate;
   final String terms;
+
+  /// GST state code of where the sale is made (usually the customer's state).
+  final String placeOfSupply;
   final QuotationStatus status;
 
   Totals get totals => Totals(items, discount, taxRate);
@@ -426,6 +500,7 @@ class Quotation {
     double? discount,
     double? taxRate,
     String? terms,
+    String? placeOfSupply,
     QuotationStatus? status,
   }) => Quotation(
     id: id,
@@ -437,6 +512,7 @@ class Quotation {
     discount: discount ?? this.discount,
     taxRate: taxRate ?? this.taxRate,
     terms: terms ?? this.terms,
+    placeOfSupply: placeOfSupply ?? this.placeOfSupply,
     status: status ?? this.status,
   );
 }
@@ -453,6 +529,7 @@ class Invoice {
     this.discount = 0,
     this.taxRate = 0,
     this.terms = '',
+    this.placeOfSupply = '',
     this.status = InvoiceStatus.draft,
   });
 
@@ -466,6 +543,9 @@ class Invoice {
   final double discount;
   final double taxRate;
   final String terms;
+
+  /// GST state code of where the sale is made (usually the customer's state).
+  final String placeOfSupply;
   final InvoiceStatus status;
 
   Totals get totals => Totals(items, discount, taxRate);
@@ -487,6 +567,7 @@ class Invoice {
     double? discount,
     double? taxRate,
     String? terms,
+    String? placeOfSupply,
     InvoiceStatus? status,
   }) => Invoice(
     id: id,
@@ -499,6 +580,7 @@ class Invoice {
     discount: discount ?? this.discount,
     taxRate: taxRate ?? this.taxRate,
     terms: terms ?? this.terms,
+    placeOfSupply: placeOfSupply ?? this.placeOfSupply,
     status: status ?? this.status,
   );
 }
@@ -598,5 +680,60 @@ class Expense {
     note: note ?? this.note,
     projectId: clearProject ? null : (projectId ?? this.projectId),
     byId: byId,
+  );
+}
+
+/// Something the business sells, saved once so it can be picked onto quotations and invoices.
+class CatalogItem {
+  const CatalogItem({
+    required this.id,
+    required this.name,
+    this.description = '',
+    this.rate = 0,
+    this.unit = '',
+    this.hsn = '',
+    this.taxRate,
+    this.archived = false,
+  });
+
+  final String id;
+  final String name;
+  final String description;
+  final double rate;
+
+  /// What the rate is per, such as "hour" or "month". Blank if it is a one-off.
+  final String unit;
+  final String hsn;
+
+  /// Its own tax rate. Null means "use the document's rate".
+  final double? taxRate;
+  final bool archived;
+
+  /// The line this item becomes on a bill.
+  LineItem toLine() => LineItem(
+    description: description.isEmpty ? name : '$name - $description',
+    rate: rate,
+    hsn: hsn,
+    taxRate: taxRate,
+  );
+
+  CatalogItem copyWith({
+    String? name,
+    String? description,
+    double? rate,
+    String? unit,
+    String? hsn,
+    double? taxRate,
+    bool clearTax = false,
+    bool? archived,
+  }) => CatalogItem(
+    id: id,
+    name: name ?? this.name,
+    description: description ?? this.description,
+    rate: rate ?? this.rate,
+    unit: unit ?? this.unit,
+    hsn: hsn ?? this.hsn,
+    taxRate: clearTax ? null : (taxRate ?? this.taxRate),
+    archived: archived ?? this.archived,
   );
 }

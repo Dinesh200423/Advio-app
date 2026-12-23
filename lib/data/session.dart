@@ -6,6 +6,7 @@ import '../domain/entities.dart';
 import '../domain/enums.dart';
 import 'backend/backend.dart';
 import 'backend/codecs.dart';
+import 'logo.dart';
 import 'sync_errors.dart';
 
 /// Where the person is on the way into the app. [loading] is the moment after launch while the
@@ -200,10 +201,11 @@ class SessionNotifier extends Notifier<Session> {
 
   /// Creates the business (the person becomes its owner, with a 7-day trial) and goes in.
   /// Without a backend the caller has already saved [business] locally.
-  Future<void> finishOnboarding(Business business) async {
+  Future<void> finishOnboarding(Business business, {PickedImage? logo}) async {
     final backend = _backend;
     if (backend == null) {
       state = state.copyWith(stage: Stage.ready);
+      if (logo != null) await ref.read(logoProvider.notifier).set(logo);
       return;
     }
     final id = await backend.rpc('create_business', {
@@ -211,10 +213,25 @@ class SessionNotifier extends Notifier<Session> {
       'business_type': business.type,
       'owner_name': state.name,
       'currency': business.currency,
-    });
-    await backend.update('businesses', id as String, {
+    }) as String;
+    // The logo is optional: if it cannot be saved now, the business is still created and the
+    // owner can add it again in Settings.
+    String? logoPath;
+    if (logo != null) {
+      try {
+        logoPath = await uploadLogo(backend, id, logo);
+      } on BackendFailure {
+        logoPath = null;
+      }
+    }
+    await backend.update('businesses', id, {
       'timezone': business.timezone,
       'phone': business.phone,
+      'address': business.address,
+      'tax_label': business.taxLabel,
+      'tax_rate': business.taxRate,
+      'tax_id': business.taxId,
+      'logo_path': ?logoPath,
     });
     final user = backend.currentUser;
     if (user != null) await _resolve(user);
@@ -263,6 +280,8 @@ class BusinessNotifier extends Notifier<Business> {
             phone: '+91 98400 12345',
             address: 'Nungambakkam, Chennai',
             taxRate: 18,
+            taxId: '33ABCDE1234F1Z5',
+            stateCode: '33',
             terms: '50% advance to start work. Balance on delivery. Payment due within 15 days of invoice.',
           )
         : const Business(name: '', type: '');

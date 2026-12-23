@@ -7,9 +7,11 @@ import '../../data/collections.dart';
 import '../../data/ids.dart';
 import '../../data/session.dart';
 import '../../domain/entities.dart';
+import '../../domain/tax.dart';
 import '../../domain/enums.dart';
 import '../../ui/inputs.dart';
 import '../../ui/line_items.dart';
+import '../../ui/state_picker.dart';
 import '../../ui/widgets.dart';
 import 'numbering.dart';
 
@@ -38,6 +40,17 @@ class _QuotationFormScreenState extends ConsumerState<QuotationFormScreen> {
   late final _terms = TextEditingController(text: _existing?.terms ?? _business.terms);
   late List<LineItem> _items = _existing?.items ?? const [];
   String? _itemsError;
+  late String _place = _existing?.placeOfSupply ?? _stateOf(_customerId);
+
+  String _stateOf(String? customerId) =>
+      ref.read(customersProvider.notifier).find(customerId ?? '')?.stateCode ?? '';
+
+  bool get _gst => _business.taxLabel.trim().toUpperCase() == 'GST';
+  TaxMode get _mode => taxModeFor(
+    taxLabel: _business.taxLabel,
+    businessState: _business.stateCode,
+    placeOfSupply: _place,
+  );
 
   static String _plain(double v) =>
       v == 0 ? '' : (v == v.roundToDouble() ? v.toStringAsFixed(0) : '$v');
@@ -78,6 +91,7 @@ class _QuotationFormScreenState extends ConsumerState<QuotationFormScreen> {
       discount: _discountValue,
       taxRate: _taxValue,
       terms: _terms.text.trim(),
+      placeOfSupply: _gst ? _place : '',
       status: _existing?.status ?? QuotationStatus.draft,
     );
     if (_existing == null) {
@@ -119,7 +133,10 @@ class _QuotationFormScreenState extends ConsumerState<QuotationFormScreen> {
                         DropdownMenuItem(value: c.id, child: Text(c.displayName)),
                     ],
                     validator: (v) => v == null ? 'Choose who this quotation is for.' : null,
-                    onChanged: (v) => setState(() => _customerId = v),
+                    onChanged: (v) => setState(() {
+                      _customerId = v;
+                      _place = _stateOf(v);
+                    }),
                   ),
                   if (customers.isEmpty)
                     Row(
@@ -133,6 +150,17 @@ class _QuotationFormScreenState extends ConsumerState<QuotationFormScreen> {
                         ),
                       ],
                     ),
+                  if (_gst) ...[
+                    const SizedBox(height: Gap.md),
+                    StatePicker(
+                      label: 'Place of supply',
+                      value: _place,
+                      helper: _business.stateCode.isEmpty
+                          ? 'Set your business state in Settings to split GST into CGST and SGST.'
+                          : 'Same state as yours: CGST + SGST. Another state: IGST.',
+                      onChanged: (v) => setState(() => _place = v),
+                    ),
+                  ],
                   const SizedBox(height: Gap.md),
                   Row(
                     children: [
@@ -163,6 +191,9 @@ class _QuotationFormScreenState extends ConsumerState<QuotationFormScreen> {
                   LineItemsEditor(
                     initial: _items,
                     currency: _business.currency,
+                    gst: _gst,
+                    catalog: ref.watch(catalogProvider),
+                    documentRate: _taxValue,
                     onChanged: (items) => setState(() => _items = items),
                   ),
                   if (_itemsError != null)
@@ -209,6 +240,7 @@ class _QuotationFormScreenState extends ConsumerState<QuotationFormScreen> {
                     totals: totals,
                     currency: _business.currency,
                     taxLabel: _business.taxLabel,
+                    mode: _mode,
                   ),
                   const SizedBox(height: Gap.md),
                   TextFormField(

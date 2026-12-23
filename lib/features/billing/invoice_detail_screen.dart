@@ -10,6 +10,7 @@ import '../../data/collections.dart';
 import '../../data/lookup.dart';
 import '../../data/session.dart';
 import '../../domain/entities.dart';
+import '../../domain/tax.dart';
 import '../../domain/enums.dart';
 import '../../ui/format.dart';
 import '../../ui/line_items.dart';
@@ -150,13 +151,29 @@ class InvoiceDetailScreen extends ConsumerWidget {
                 for (var i = 0; i < invoice.items.length; i++)
                   RuledRow(
                     title: invoice.items[i].description,
-                    subtitle:
-                        '${invoice.items[i].quantity == invoice.items[i].quantity.roundToDouble() ? invoice.items[i].quantity.toStringAsFixed(0) : invoice.items[i].quantity} × ${money(invoice.items[i].rate, cur)}',
+                    subtitle: itemSubtitle(invoice.items[i], cur),
                     trailing: Text(money(invoice.items[i].amount, cur), style: Type.figure),
                     last: i == invoice.items.length - 1,
                   ),
                 const SizedBox(height: Gap.md),
-                TotalsBlock(totals: invoice.totals, currency: cur, taxLabel: business.taxLabel),
+                TotalsBlock(
+                  totals: invoice.totals,
+                  currency: cur,
+                  taxLabel: business.taxLabel,
+                  mode: taxModeFor(
+                    taxLabel: business.taxLabel,
+                    businessState: business.stateCode,
+                    placeOfSupply: invoice.placeOfSupply,
+                  ),
+                ),
+                if (invoice.placeOfSupply.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: Gap.xs),
+                    child: Text(
+                      'Place of supply: ${stateLabel(invoice.placeOfSupply)}',
+                      style: Type.micro,
+                    ),
+                  ),
                 if (payments.isNotEmpty) ...[
                   const SectionHeader('Payments'),
                   for (var i = 0; i < payments.length; i++)
@@ -208,6 +225,8 @@ class InvoiceDetailScreen extends ConsumerWidget {
                       totals: invoice.totals,
                       terms: invoice.terms,
                       paid: view.paid,
+                      paymentDetails: business.paymentDetails,
+                      placeOfSupply: invoice.placeOfSupply,
                     ),
                   ),
                 const SizedBox(height: Gap.sm),

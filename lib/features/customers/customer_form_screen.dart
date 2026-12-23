@@ -7,6 +7,8 @@ import '../../data/collections.dart';
 import '../../data/ids.dart';
 import '../../data/session.dart';
 import '../../domain/entities.dart';
+import '../../domain/tax.dart';
+import '../../ui/state_picker.dart';
 import '../../ui/widgets.dart';
 import '../auth/auth_layout.dart' show emailField, requiredField;
 import '../leads/duplicates.dart';
@@ -27,12 +29,14 @@ class _CustomerFormScreenState extends ConsumerState<CustomerFormScreen> {
   late final _company = TextEditingController(text: _existing?.company);
   late final _phone = TextEditingController(text: _existing?.phone);
   late final _email = TextEditingController(text: _existing?.email);
+  late final _taxId = TextEditingController(text: _existing?.taxId);
+  late String _state = knownState(_existing?.stateCode ?? '');
   late final _address = TextEditingController(text: _existing?.address);
   late final _notes = TextEditingController(text: _existing?.notes);
 
   @override
   void dispose() {
-    for (final c in [_name, _company, _phone, _email, _address, _notes]) {
+    for (final c in [_name, _company, _phone, _email, _taxId, _address, _notes]) {
       c.dispose();
     }
     super.dispose();
@@ -88,6 +92,8 @@ class _CustomerFormScreenState extends ConsumerState<CustomerFormScreen> {
         phone: _phone.text.trim(),
         email: _email.text.trim(),
         address: _address.text.trim(),
+        taxId: cleanTaxId(_taxId.text),
+        stateCode: _state.isNotEmpty ? _state : stateFromGstin(_taxId.text),
         notes: _notes.text.trim(),
         createdAt: ref.read(nowProvider),
       );
@@ -101,6 +107,8 @@ class _CustomerFormScreenState extends ConsumerState<CustomerFormScreen> {
           phone: _phone.text.trim(),
           email: _email.text.trim(),
           address: _address.text.trim(),
+          taxId: cleanTaxId(_taxId.text),
+          stateCode: _state.isNotEmpty ? _state : stateFromGstin(_taxId.text),
           notes: _notes.text.trim(),
         ),
       );
@@ -147,6 +155,30 @@ class _CustomerFormScreenState extends ConsumerState<CustomerFormScreen> {
                     decoration: const InputDecoration(labelText: 'Email'),
                     validator: (v) => (v == null || v.trim().isEmpty) ? null : emailField(v),
                   ),
+                  const SizedBox(height: Gap.md),
+                  TextFormField(
+                    controller: _taxId,
+                    textCapitalization: TextCapitalization.characters,
+                    decoration: InputDecoration(
+                      labelText: '${taxIdName(ref.watch(businessProvider).taxLabel)} (optional)',
+                      helperText: 'Printed under "Bill to" on their documents.',
+                    ),
+                    validator: (v) =>
+                        validateTaxId(v, taxLabel: ref.read(businessProvider).taxLabel),
+                    onChanged: (v) {
+                      final found = stateFromGstin(v);
+                      if (found.isNotEmpty && found != _state) setState(() => _state = found);
+                    },
+                  ),
+                  if (ref.watch(businessProvider).taxLabel.trim().toUpperCase() == 'GST') ...[
+                    const SizedBox(height: Gap.md),
+                    StatePicker(
+                      label: 'State',
+                      value: _state,
+                      helper: 'Where they are. Used as the place of supply on new bills.',
+                      onChanged: (v) => setState(() => _state = v),
+                    ),
+                  ],
                   const SizedBox(height: Gap.md),
                   TextFormField(
                     controller: _address,

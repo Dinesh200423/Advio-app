@@ -200,6 +200,12 @@ class _Header extends StatelessWidget {
                 ),
                 const SizedBox(width: Gap.sm),
                 _RoundButton(
+                  label: 'Search',
+                  icon: Icons.search_rounded,
+                  onTap: () => context.push('/search'),
+                ),
+                const SizedBox(width: Gap.sm),
+                _RoundButton(
                   label: unread > 0 ? 'Alerts, $unread new' : 'Alerts',
                   icon: Icons.notifications_none_rounded,
                   badge: unread,

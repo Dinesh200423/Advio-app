@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:freelance_os/data/backend/backend.dart';
 
@@ -153,6 +154,31 @@ class FakeBackend implements Backend {
     final handler = rpcResults[function];
     if (handler == null) throw BackendFailure('No fake for $function');
     return handler(params);
+  }
+
+  final files = <String, Uint8List>{};
+
+  @override
+  Future<void> uploadFile(String bucket, String path, Uint8List bytes, String contentType) async {
+    calls.add('upload:$bucket/$path');
+    if (refuse.contains('files')) {
+      throw const BackendFailure(
+        'Could not save the picture. Check your connection and try again.',
+      );
+    }
+    files['$bucket/$path'] = bytes;
+  }
+
+  @override
+  Future<Uint8List> downloadFile(String bucket, String path) async {
+    calls.add('download:$bucket/$path');
+    return files['$bucket/$path'] ?? (throw const BackendFailure('Not found'));
+  }
+
+  @override
+  Future<void> removeFile(String bucket, String path) async {
+    calls.add('remove:$bucket/$path');
+    files.remove('$bucket/$path');
   }
 
   @override

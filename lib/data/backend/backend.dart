@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// The signed-in login, as far as the app needs to know.
@@ -58,6 +60,11 @@ abstract class Backend {
   Future<void> updateWhere(String table, Map<String, Object> match, Map<String, dynamic> patch);
   Future<void> delete(String table, String id);
   Future<dynamic> rpc(String function, [Map<String, dynamic> params = const {}]);
+
+  // Files (private storage buckets)
+  Future<void> uploadFile(String bucket, String path, Uint8List bytes, String contentType);
+  Future<Uint8List> downloadFile(String bucket, String path);
+  Future<void> removeFile(String bucket, String path);
 
   /// Calls an Edge Function as the signed-in person.
   Future<Map<String, dynamic>> invoke(String function, Map<String, dynamic> body);

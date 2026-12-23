@@ -14,10 +14,13 @@ migrations/
   20261223000300_logic.sql          totals, numbering, payment rules, alerts, audit trail,
                                     create_business / invite_member / convert_lead
   20261223000400_jobs.sql           hourly due alerts, subscription expiry, billing events, realtime
+  20261223000500_branding.sql       GSTIN / tax number, payment details, private logo storage
+  20261223000600_gst.sql            state codes, place of supply, HSN/SAC and a tax rate per line
+  20261223000700_catalog.sql        item catalogue (prices; managers and above only)
 functions/
   invite-member/                    adds a person (role checked by the database) and emails them
   billing-webhook/                  applies signed subscription events from the payment provider
-tests/                              68 tests: a real Postgres (PGlite) running the migrations
+tests/                              92 tests: a real Postgres (PGlite) running the migrations
 ```
 
 ## How it fits together
