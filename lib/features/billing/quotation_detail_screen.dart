@@ -16,6 +16,7 @@ import '../../ui/status.dart';
 import '../../ui/widgets.dart';
 import 'document_pdf.dart';
 import 'pdf_button.dart';
+import 'send_document.dart';
 
 class QuotationDetailScreen extends ConsumerWidget {
   const QuotationDetailScreen({super.key, required this.quotationId});
@@ -44,6 +45,29 @@ class QuotationDetailScreen extends ConsumerWidget {
     context.pop();
   }
 
+  /// Only the person knows whether they pressed send in the other app, and sending locks the draft.
+  Future<void> _askIfSent(BuildContext context, WidgetRef ref, String number) async {
+    final sent = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text('Did you send $number?'),
+        content: const Text('Once it is marked as sent, you can no longer edit it.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Not yet'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Yes, mark as sent'),
+          ),
+        ],
+      ),
+    );
+    if (sent != true || !context.mounted) return;
+    ref.read(quotationsProvider.notifier).setStatus(quotationId, QuotationStatus.sent);
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final q = ref.watch(
@@ -65,6 +89,18 @@ class QuotationDetailScreen extends ConsumerWidget {
     final status = q.effectiveStatus(now);
     final isDraft = q.status == QuotationStatus.draft;
 
+    DocumentData document() => DocumentData(
+      title: 'Quotation',
+      number: q.number,
+      business: business,
+      customer: customer!,
+      dates: [('Date', shortDate(q.date, now)), ('Valid until', shortDate(q.validUntil, now))],
+      items: q.items,
+      totals: q.totals,
+      terms: q.terms,
+      placeOfSupply: q.placeOfSupply,
+    );
+
     return Scaffold(
       appBar: AppBar(
         actions: [
@@ -76,96 +112,85 @@ class QuotationDetailScreen extends ConsumerWidget {
           const SizedBox(width: Gap.sm),
         ],
       ),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(Gap.lg, 0, Gap.lg, Gap.xl),
-          child: Frame(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+      body: PageScroll(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(q.number, style: Type.title),
+            const SizedBox(height: 2),
+            InkWell(
+              onTap: customer == null ? null : () => context.push('/customers/${customer.id}'),
+              child: Text(
+                customer?.displayName ?? 'Unknown customer',
+                style: Type.small.copyWith(fontSize: 15, color: Palette.link),
+              ),
+            ),
+            const SizedBox(height: Gap.sm),
+            StatusLabel(status.label, color: quotationStatusColor(status)),
+            const SectionHeader('Details'),
+            FactCard(
               children: [
-                Text(q.number, style: Type.title),
-                const SizedBox(height: 2),
-                InkWell(
-                  onTap: customer == null ? null : () => context.push('/customers/${customer.id}'),
-                  child: Text(
-                    customer?.displayName ?? 'Unknown customer',
-                    style: Type.small.copyWith(fontSize: 15, decoration: TextDecoration.underline),
-                  ),
-                ),
-                const SizedBox(height: Gap.sm),
-                StatusLabel(status.label, color: quotationStatusColor(status)),
-                const SectionHeader('Details'),
                 FactRow('Date', Text(shortDate(q.date, now))),
                 FactRow('Valid until', Text(shortDate(q.validUntil, now)), last: true),
-                const SectionHeader('Items'),
-                for (var i = 0; i < q.items.length; i++)
-                  RuledRow(
-                    title: q.items[i].description,
-                    subtitle: itemSubtitle(q.items[i], business.currency),
-                    trailing: Text(money(q.items[i].amount, business.currency), style: Type.figure),
-                    last: i == q.items.length - 1,
-                  ),
-                const SizedBox(height: Gap.md),
-                TotalsBlock(
-                  totals: q.totals,
-                  currency: business.currency,
-                  taxLabel: business.taxLabel,
-                  mode: taxModeFor(
-                    taxLabel: business.taxLabel,
-                    businessState: business.stateCode,
-                    placeOfSupply: q.placeOfSupply,
-                  ),
-                ),
-                if (q.placeOfSupply.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(top: Gap.xs),
-                    child: Text(
-                      'Place of supply: ${stateLabel(q.placeOfSupply)}',
-                      style: Type.micro,
-                    ),
-                  ),
-                if (q.terms.isNotEmpty) ...[
-                  const SectionHeader('Terms'),
-                  Text(q.terms, style: Type.small),
-                ],
-                const SizedBox(height: Gap.lg),
-                ..._actions(context, ref, q.status, status),
-                if (customer != null)
-                  DownloadPdfButton(
-                    data: () => DocumentData(
-                      title: 'Quotation',
-                      number: q.number,
-                      business: business,
-                      customer: customer,
-                      dates: [
-                        ('Date', shortDate(q.date, now)),
-                        ('Valid until', shortDate(q.validUntil, now)),
-                      ],
-                      items: q.items,
-                      totals: q.totals,
-                      terms: q.terms,
-                      placeOfSupply: q.placeOfSupply,
-                    ),
-                  ),
-                if (isDraft)
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: TextButton(
-                      onPressed: () => _delete(context, ref),
-                      child: const Text('Delete draft'),
-                    ),
-                  ),
-                if (!isDraft)
-                  const Padding(
-                    padding: EdgeInsets.only(top: Gap.sm),
-                    child: Text(
-                      'A quotation that has been sent can no longer be edited, so what the customer saw stays on record.',
-                      style: Type.micro,
-                    ),
-                  ),
               ],
             ),
-          ),
+            const SectionHeader('Items'),
+            for (var i = 0; i < q.items.length; i++)
+              RuledRow(
+                title: q.items[i].description,
+                subtitle: itemSubtitle(q.items[i], business.currency),
+                trailing: Text(money(q.items[i].amount, business.currency), style: Type.figure),
+                last: i == q.items.length - 1,
+              ),
+            const SizedBox(height: Gap.md),
+            TotalsBlock(
+              totals: q.totals,
+              currency: business.currency,
+              taxLabel: business.taxLabel,
+              mode: taxModeFor(
+                taxLabel: business.taxLabel,
+                businessState: business.stateCode,
+                placeOfSupply: q.placeOfSupply,
+              ),
+            ),
+            if (q.placeOfSupply.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: Gap.xs),
+                child: Text('Place of supply: ${stateLabel(q.placeOfSupply)}', style: Type.micro),
+              ),
+            if (q.terms.isNotEmpty) ...[
+              const SectionHeader('Terms'),
+              Text(q.terms, style: Type.small),
+            ],
+            const SizedBox(height: Gap.lg),
+            if (customer != null &&
+                (status == QuotationStatus.draft || status == QuotationStatus.sent))
+              SendButton(
+                label: isDraft ? 'Send to customer' : 'Send again',
+                primary: isDraft,
+                data: document,
+                message: () => quotationMessage(q, customer, business, now),
+                onOpened: isDraft ? () => _askIfSent(context, ref, q.number) : null,
+              ),
+            ..._actions(context, ref, q.status, status),
+            if (customer != null) DownloadPdfButton(data: document),
+            if (isDraft)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton(
+                  onPressed: () => _delete(context, ref),
+                  child: const Text('Delete draft'),
+                ),
+              ),
+            if (!isDraft)
+              const Padding(
+                padding: EdgeInsets.only(top: Gap.sm),
+                child: Text(
+                  'A quotation that has been sent can no longer be edited, so what the customer saw stays on record.',
+                  style: Type.micro,
+                ),
+              ),
+          ],
         ),
       ),
     );
@@ -204,7 +229,14 @@ class QuotationDetailScreen extends ConsumerWidget {
     switch (stored) {
       case QuotationStatus.draft:
         return [
-          filled('Mark as sent', () => notifier.setStatus(quotationId, QuotationStatus.sent)),
+          outlined('Mark as sent', () => notifier.setStatus(quotationId, QuotationStatus.sent)),
+          const Padding(
+            padding: EdgeInsets.only(bottom: Gap.md),
+            child: Text(
+              'Already sent it another way? "Mark as sent" only updates the status here.',
+              style: Type.micro,
+            ),
+          ),
         ];
       case QuotationStatus.sent:
       case QuotationStatus.expired:

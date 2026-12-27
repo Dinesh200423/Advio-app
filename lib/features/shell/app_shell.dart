@@ -3,20 +3,29 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../data/alerts.dart';
-import 'app_drawer.dart';
+import 'app_menu.dart';
+import 'dock.dart';
 
 import '../../app/tokens.dart';
 import '../../ui/widgets.dart';
 
 const _tabs = [
-  ('Home', Icons.home_outlined, Icons.home_rounded),
-  ('Leads', Icons.person_search_outlined, Icons.person_search),
-  ('Customers', Icons.groups_outlined, Icons.groups),
-  ('Work', Icons.folder_open_outlined, Icons.folder_open),
-  ('Billing', Icons.receipt_long_outlined, Icons.receipt_long),
+  DockItem('Home', Icons.home_outlined, Icons.home_rounded),
+  DockItem('Leads', Icons.person_search_outlined, Icons.person_search),
+  DockItem('Customers', Icons.groups_outlined, Icons.groups),
+  DockItem('Work', Icons.folder_open_outlined, Icons.folder_open),
+  DockItem('Billing', Icons.receipt_long_outlined, Icons.receipt_long),
 ];
 
-/// Phones get a bottom bar; wide screens get a side list. Both are text only.
+/// The main screens that carry a title bar, and what it says. Home draws its own header.
+const _titles = {
+  '/leads': 'Leads',
+  '/customers': 'Customers',
+  '/work': 'Work',
+  '/billing': 'Billing',
+};
+
+/// Phones get a floating dock; wide screens get a side list.
 class AppShell extends ConsumerStatefulWidget {
   const AppShell({super.key, required this.shell});
   final StatefulNavigationShell shell;
@@ -46,109 +55,79 @@ class _AppShellState extends ConsumerState<AppShell> {
           children: [
             _SideList(current: shell.currentIndex, onSelect: _open),
             const VerticalDivider(),
-            Expanded(child: shell),
+            Expanded(
+              child: _TabFade(index: shell.currentIndex, child: shell),
+            ),
           ],
         ),
       );
     }
     // Only the five main screens carry the menu bar. Pages opened from them have their own header.
-    final path = GoRouterState.of(context).uri.path;
-    final onTabRoot = const {'/', '/leads', '/customers', '/work', '/billing'}.contains(path);
+    final title = _titles[GoRouterState.of(context).uri.path];
     return Scaffold(
-      // Home draws its own lime header, so only the other main screens get the bar.
-      appBar: !onTabRoot || path == '/'
+      // Content runs on behind the dock instead of stopping at a hard edge above it.
+      extendBody: true,
+      appBar: title == null
           ? null
           : AppBar(
-              toolbarHeight: 56,
-              titleSpacing: 0,
-              leading: Builder(
-                builder: (context) => IconButton(
+              toolbarHeight: 60,
+              titleSpacing: Gap.xs,
+              leadingWidth: 64,
+              leading: Align(
+                alignment: Alignment.centerRight,
+                child: IconButton(
                   tooltip: 'Menu',
-                  icon: const Icon(Icons.menu_rounded, size: 28),
-                  onPressed: () => Scaffold.of(context).openDrawer(),
+                  constraints: const BoxConstraints.tightFor(width: 48, height: 48),
+                  icon: const Icon(Icons.menu_rounded),
+                  onPressed: () => openAppMenu(context),
                 ),
               ),
-              title: const Wordmark(size: 15),
+              title: Text(title, style: Type.title),
               actions: [
                 IconButton(
                   tooltip: 'Search',
                   icon: const Icon(Icons.search_rounded, size: 26),
                   onPressed: () => context.push('/search'),
                 ),
+                const SizedBox(width: Gap.sm),
               ],
             ),
-      drawer: onTabRoot ? const AppDrawer() : null,
-      body: shell,
-      bottomNavigationBar: _BottomTabs(current: shell.currentIndex, onSelect: _open),
+      body: _TabFade(index: shell.currentIndex, child: shell),
+      bottomNavigationBar: Center(
+        heightFactor: 1,
+        child: Dock(items: _tabs, current: shell.currentIndex, onSelect: _open),
+      ),
     );
   }
 }
 
-/// A dark pill floating above the content, with the active tab in lime.
-class _BottomTabs extends StatelessWidget {
-  const _BottomTabs({required this.current, required this.onSelect});
-  final int current;
-  final ValueChanged<int> onSelect;
+/// Fades the new tab in when the tab changes, so switching feels soft without making anyone wait.
+class _TabFade extends StatefulWidget {
+  const _TabFade({required this.index, required this.child});
+  final int index;
+  final Widget child;
 
   @override
-  Widget build(BuildContext context) {
-    return SafeArea(
-      top: false,
-      child: Container(
-        margin: const EdgeInsets.fromLTRB(Gap.md, Gap.xs, Gap.md, Gap.sm),
-        padding: const EdgeInsets.symmetric(horizontal: Gap.sm, vertical: 6),
-        decoration: BoxDecoration(
-          color: Palette.ink,
-          borderRadius: BorderRadius.circular(34),
-          boxShadow: const [
-            BoxShadow(color: Color(0x33000000), blurRadius: 14, offset: Offset(0, 4)),
-          ],
-        ),
-        child: Row(
-          children: [
-            for (var i = 0; i < _tabs.length; i++)
-              Expanded(
-                child: Semantics(
-                  button: true,
-                  selected: i == current,
-                  label: _tabs[i].$1,
-                  excludeSemantics: true,
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(26),
-                    onTap: () => onSelect(i),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 8),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            i == current ? _tabs[i].$3 : _tabs[i].$2,
-                            size: 24,
-                            color: i == current ? Palette.lime : Colors.white70,
-                          ),
-                          const SizedBox(height: 2),
-                          FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Text(
-                              _tabs[i].$1,
-                              style: Type.small.copyWith(
-                                fontSize: 12,
-                                color: i == current ? Palette.lime : Colors.white70,
-                                fontWeight: i == current ? FontWeight.w700 : FontWeight.w500,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-          ],
-        ),
-      ),
-    );
+  State<_TabFade> createState() => _TabFadeState();
+}
+
+class _TabFadeState extends State<_TabFade> with SingleTickerProviderStateMixin {
+  late final _fade = AnimationController(vsync: this, duration: Motion.normal, value: 1);
+
+  @override
+  void didUpdateWidget(_TabFade old) {
+    super.didUpdateWidget(old);
+    if (old.index != widget.index && !Motion.reduced(context)) _fade.forward(from: 0.25);
   }
+
+  @override
+  void dispose() {
+    _fade.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => FadeTransition(opacity: _fade, child: widget.child);
 }
 
 class _SideList extends StatelessWidget {
@@ -174,21 +153,21 @@ class _SideList extends StatelessWidget {
                 Padding(
                   padding: const EdgeInsets.only(bottom: 2),
                   child: InkWell(
-                    borderRadius: BorderRadius.circular(8),
+                    borderRadius: BorderRadius.circular(22),
                     onTap: () => onSelect(i),
                     child: Container(
                       width: double.infinity,
-                      padding: const EdgeInsets.symmetric(horizontal: Gap.sm + 4, vertical: 10),
+                      padding: const EdgeInsets.symmetric(horizontal: Gap.md, vertical: 11),
                       decoration: BoxDecoration(
                         color: i == current ? Palette.lime : Colors.transparent,
-                        borderRadius: BorderRadius.circular(8),
+                        borderRadius: BorderRadius.circular(22),
                       ),
                       child: Row(
                         children: [
-                          Icon(i == current ? _tabs[i].$3 : _tabs[i].$2, size: 22),
+                          Icon(i == current ? _tabs[i].activeIcon : _tabs[i].icon, size: 22),
                           const SizedBox(width: Gap.sm + 4),
                           Text(
-                            _tabs[i].$1,
+                            _tabs[i].label,
                             style: Type.body.copyWith(
                               fontWeight: i == current ? FontWeight.w700 : FontWeight.w500,
                             ),

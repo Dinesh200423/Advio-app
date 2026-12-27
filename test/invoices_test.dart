@@ -53,7 +53,8 @@ void main() {
 
   testWidgets('the invoice list summarises what is owed and what is overdue', (tester) async {
     await pumpDemo(tester, '/billing?view=invoices');
-    expect(inBilling('₹81,850 outstanding · ₹31,050 overdue'), findsOneWidget);
+    expect(inBilling('₹81,850'), findsOneWidget);
+    expect(inBilling('₹31,050 overdue'), findsOneWidget);
     expect(inBilling('INV-0004'), findsOneWidget);
     await tapVisible(tester, find.text('Overdue 1'));
     expect(inBilling('INV-0004'), findsOneWidget);
@@ -89,7 +90,17 @@ void main() {
   group('invoice page', () {
     testWidgets('a draft is issued, then cancelled while nothing is paid', (tester) async {
       final container = await pumpDemo(tester, '/billing/invoices/i4');
+      InvoiceStatus status() =>
+          container.read(invoicesProvider).firstWhere((i) => i.id == 'i4').status;
       await tapVisible(tester, find.text('Issue invoice'));
+      expect(find.textContaining('you cannot edit or delete it'), findsOneWidget);
+      await tester.tap(find.widgetWithText(TextButton, 'Go back'));
+      await tester.pumpAndSettle();
+      expect(status(), InvoiceStatus.draft, reason: 'backing out changes nothing');
+
+      await tapVisible(tester, find.text('Issue invoice'));
+      await tester.tap(find.widgetWithText(TextButton, 'Issue'));
+      await tester.pumpAndSettle();
       expect(
         container.read(invoicesProvider).firstWhere((i) => i.id == 'i4').status,
         InvoiceStatus.issued,

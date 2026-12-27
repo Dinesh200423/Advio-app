@@ -43,45 +43,19 @@ class _BillingScreenState extends ConsumerState<BillingScreen> {
         ),
       );
     }
-    return SafeArea(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(Gap.lg, Gap.md, Gap.lg, Gap.xl),
-        child: Frame(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const SizedBox(height: Gap.sm),
-              SizedBox(
-                width: double.infinity,
-                child: Wrap(
-                  alignment: WrapAlignment.spaceBetween,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    const Text('Billing', style: Type.title),
-                    FilledButton(
-                      style: FilledButton.styleFrom(
-                        minimumSize: const Size(0, 40),
-                        padding: const EdgeInsets.symmetric(horizontal: 18),
-                      ),
-                      onPressed: () => context.push(
-                        _invoices ? '/billing/invoices/new' : '/billing/quotations/new',
-                      ),
-                      child: Text(_invoices ? 'New invoice' : 'New quotation'),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: Gap.md),
-              FilterChips<bool>(
-                options: const [(false, 'Quotations'), (true, 'Invoices')],
-                selected: _invoices,
-                onSelected: (v) => setState(() => _invoices = v),
-              ),
-              const SizedBox(height: Gap.md),
-              if (_invoices) ..._invoiceList(context) else ..._quotations(context),
-            ],
+    return PageScroll(
+      top: Gap.md,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SegmentSwitch<bool>(
+            options: const [(false, 'Quotations'), (true, 'Invoices')],
+            selected: _invoices,
+            onSelected: (v) => setState(() => _invoices = v),
           ),
-        ),
+          const SizedBox(height: Gap.lg),
+          if (_invoices) ..._invoiceList(context) else ..._quotations(context),
+        ],
       ),
     );
   }
@@ -106,15 +80,17 @@ class _BillingScreenState extends ConsumerState<BillingScreen> {
         .fold(0.0, (s, q) => s + q.totals.total);
 
     return [
-      Text(
-        all.isEmpty
+      PageSummary(
+        figure: all.isEmpty ? null : money(open, currency),
+        label: all.isEmpty
             ? 'Quotes you send will be tracked here until they are accepted.'
-            : '${money(open, currency)} waiting on a reply',
-        style: Type.small,
+            : 'waiting on a reply',
+        action: 'New quotation',
+        onAction: () => context.push('/billing/quotations/new'),
       ),
       const SizedBox(height: Gap.md),
       TextField(
-        decoration: const InputDecoration(hintText: 'Search by number or customer'),
+        decoration: searchDecoration('Search by number or customer'),
         onChanged: (v) => setState(() => _query = v),
       ),
       const SizedBox(height: Gap.md),
@@ -136,19 +112,21 @@ class _BillingScreenState extends ConsumerState<BillingScreen> {
               )
             : const EmptyNote(title: 'No quotations match', body: 'Try another search or filter.')
       else
-        for (var i = 0; i < visible.length; i++)
-          RuledRow(
-            title:
-                '${visible[i].number} · ${customers.nameOf(visible[i].customerId) ?? 'Unknown customer'}',
-            subtitle: 'Valid until ${shortDate(visible[i].validUntil, now)}',
-            trailing: StatusLabel(
-              visible[i].effectiveStatus(now).label,
-              color: quotationStatusColor(visible[i].effectiveStatus(now)),
-            ),
-            trailingNote: money(visible[i].totals.total, currency),
-            onTap: () => context.push('/billing/quotations/${visible[i].id}'),
-            last: i == visible.length - 1,
-          ),
+        RowList(
+          key: ValueKey('$_quoteFilter|$_query'),
+          count: visible.length,
+          builder: (i) {
+            final q = visible[i];
+            final status = q.effectiveStatus(now);
+            return _DocumentRow(
+              customer: customers.nameOf(q.customerId) ?? 'Unknown customer',
+              detail: '${q.number}, valid until ${shortDate(q.validUntil, now)}',
+              amount: money(q.totals.total, currency),
+              status: StatusLabel(status.label, color: quotationStatusColor(status)),
+              onTap: () => context.push('/billing/quotations/${q.id}'),
+            );
+          },
+        ),
     ];
   }
 
@@ -174,15 +152,18 @@ class _BillingScreenState extends ConsumerState<BillingScreen> {
         .fold(0.0, (s, v) => s + v.balance);
 
     return [
-      Text(
-        views.isEmpty
+      PageSummary(
+        figure: views.isEmpty ? null : money(owed, currency),
+        label: views.isEmpty
             ? 'Invoices you issue and the payments against them are tracked here.'
-            : '${money(owed, currency)} outstanding${overdue > 0 ? ' · ${money(overdue, currency)} overdue' : ''}',
-        style: Type.small.copyWith(color: overdue > 0 ? Palette.clay : Palette.graphite),
+            : 'outstanding',
+        warning: overdue > 0 ? '${money(overdue, currency)} overdue' : null,
+        action: 'New invoice',
+        onAction: () => context.push('/billing/invoices/new'),
       ),
       const SizedBox(height: Gap.md),
       TextField(
-        decoration: const InputDecoration(hintText: 'Search by number or customer'),
+        decoration: searchDecoration('Search by number or customer'),
         onChanged: (v) => setState(() => _query = v),
       ),
       const SizedBox(height: Gap.md),
@@ -203,23 +184,52 @@ class _BillingScreenState extends ConsumerState<BillingScreen> {
               )
             : const EmptyNote(title: 'No invoices match', body: 'Try another search or filter.')
       else
-        for (var i = 0; i < visible.length; i++)
-          RuledRow(
-            title:
-                '${visible[i].invoice.number} · ${customers.nameOf(visible[i].invoice.customerId) ?? 'Unknown customer'}',
-            subtitle: 'Due ${shortDate(visible[i].invoice.dueDate, now)}',
-            trailing: StatusLabel(
-              visible[i].status.label,
-              color: invoiceStatusColor(visible[i].status),
-            ),
-            trailingNote:
-                visible[i].status == InvoiceStatus.partiallyPaid ||
-                    visible[i].status == InvoiceStatus.overdue && visible[i].paid > 0
-                ? '${money(visible[i].balance, currency)} left'
-                : money(visible[i].total, currency),
-            onTap: () => context.push('/billing/invoices/${visible[i].invoice.id}'),
-            last: i == visible.length - 1,
-          ),
+        RowList(
+          key: ValueKey('$_invoiceFilter|$_query'),
+          count: visible.length,
+          builder: (i) {
+            final v = visible[i];
+            final partly = v.isOwed && v.paid > 0;
+            return _DocumentRow(
+              customer: customers.nameOf(v.invoice.customerId) ?? 'Unknown customer',
+              detail: '${v.invoice.number}, due ${shortDate(v.invoice.dueDate, now)}',
+              amount: partly ? '${money(v.balance, currency)} left' : money(v.total, currency),
+              status: StatusLabel(v.status.label, color: invoiceStatusColor(v.status)),
+              onTap: () => context.push('/billing/invoices/${v.invoice.id}'),
+            );
+          },
+        ),
     ];
   }
+}
+
+/// A quotation or invoice in the list: who it is for first, then how much and where it stands.
+class _DocumentRow extends StatelessWidget {
+  const _DocumentRow({
+    required this.customer,
+    required this.detail,
+    required this.amount,
+    required this.status,
+    required this.onTap,
+  });
+  final String customer;
+  final String detail;
+  final String amount;
+  final Widget status;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => RuledRow(
+    title: customer,
+    subtitle: detail,
+    trailing: Column(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        Text(amount, style: Type.figure),
+        const SizedBox(height: Gap.xs),
+        status,
+      ],
+    ),
+    onTap: onTap,
+  );
 }

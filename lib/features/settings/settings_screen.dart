@@ -114,7 +114,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final me = ref.watch(currentMemberProvider);
     if (!me.role.canEditSettings) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Business settings')),
+        appBar: AppBar(leading: backOrHome(context), title: const Text('Business settings')),
         body: const SafeArea(
           child: Frame(
             child: Padding(
@@ -137,191 +137,184 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     }
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Business settings')),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(Gap.lg, Gap.sm, Gap.lg, Gap.xl),
-          child: Frame(
-            child: Form(
-              key: _form,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+      appBar: AppBar(leading: backOrHome(context), title: const Text('Business settings')),
+      body: PageScroll(
+        top: Gap.sm,
+        child: Form(
+          key: _form,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const SectionHeader('Logo'),
+              LogoPicker(
+                bytes: ref.watch(logoProvider).value,
+                busy: _logoBusy,
+                onPick: _pickLogo,
+                onRemove: () => _run(ref.read(logoProvider.notifier).remove),
+              ),
+              const SizedBox(height: Gap.xs),
+              const Text(
+                'Printed at the top of quotations and invoices. A square or wide picture under 1 MB works best.',
+                style: Type.micro,
+              ),
+              const SectionHeader('Business'),
+              TextFormField(
+                controller: _name,
+                textCapitalization: TextCapitalization.words,
+                decoration: const InputDecoration(labelText: 'Business name'),
+                validator: (v) => requiredField(v, 'Enter your business name.'),
+              ),
+              const SizedBox(height: Gap.md),
+              DropdownButtonFormField<String>(
+                isExpanded: true,
+                initialValue: _type,
+                decoration: const InputDecoration(labelText: 'Type of business'),
+                items: [for (final t in businessTypes) DropdownMenuItem(value: t, child: Text(t))],
+                onChanged: (v) => setState(() => _type = v!),
+              ),
+              const SectionHeader('Contact details on documents'),
+              TextFormField(
+                controller: _email,
+                keyboardType: TextInputType.emailAddress,
+                decoration: const InputDecoration(labelText: 'Email'),
+                validator: (v) => (v == null || v.trim().isEmpty) ? null : emailField(v),
+              ),
+              const SizedBox(height: Gap.md),
+              TextFormField(
+                controller: _phone,
+                keyboardType: TextInputType.phone,
+                decoration: const InputDecoration(labelText: 'Phone'),
+              ),
+              const SizedBox(height: Gap.md),
+              TextFormField(
+                controller: _address,
+                maxLines: 2,
+                textCapitalization: TextCapitalization.sentences,
+                decoration: const InputDecoration(labelText: 'Address'),
+              ),
+              const SectionHeader('Money and time'),
+              DropdownButtonFormField<String>(
+                isExpanded: true,
+                initialValue: _currency,
+                decoration: const InputDecoration(labelText: 'Currency'),
+                items: [
+                  for (final e in currencies.entries)
+                    DropdownMenuItem(value: e.key, child: Text(e.value)),
+                ],
+                onChanged: (v) => setState(() => _currency = v!),
+              ),
+              const SizedBox(height: Gap.md),
+              DropdownButtonFormField<String>(
+                isExpanded: true,
+                initialValue: _timezone,
+                decoration: const InputDecoration(labelText: 'Time zone'),
+                items: [for (final t in timezones) DropdownMenuItem(value: t, child: Text(t))],
+                onChanged: (v) => setState(() => _timezone = v!),
+              ),
+              const SizedBox(height: Gap.md),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const SectionHeader('Logo'),
-                  LogoPicker(
-                    bytes: ref.watch(logoProvider).value,
-                    busy: _logoBusy,
-                    onPick: _pickLogo,
-                    onRemove: () => _run(ref.read(logoProvider.notifier).remove),
-                  ),
-                  const SizedBox(height: Gap.xs),
-                  const Text(
-                    'Printed at the top of quotations and invoices. A square or wide picture under 1 MB works best.',
-                    style: Type.micro,
-                  ),
-                  const SectionHeader('Business'),
-                  TextFormField(
-                    controller: _name,
-                    textCapitalization: TextCapitalization.words,
-                    decoration: const InputDecoration(labelText: 'Business name'),
-                    validator: (v) => requiredField(v, 'Enter your business name.'),
-                  ),
-                  const SizedBox(height: Gap.md),
-                  DropdownButtonFormField<String>(
-                    isExpanded: true,
-                    initialValue: _type,
-                    decoration: const InputDecoration(labelText: 'Type of business'),
-                    items: [
-                      for (final t in businessTypes) DropdownMenuItem(value: t, child: Text(t)),
-                    ],
-                    onChanged: (v) => setState(() => _type = v!),
-                  ),
-                  const SectionHeader('Contact details on documents'),
-                  TextFormField(
-                    controller: _email,
-                    keyboardType: TextInputType.emailAddress,
-                    decoration: const InputDecoration(labelText: 'Email'),
-                    validator: (v) => (v == null || v.trim().isEmpty) ? null : emailField(v),
-                  ),
-                  const SizedBox(height: Gap.md),
-                  TextFormField(
-                    controller: _phone,
-                    keyboardType: TextInputType.phone,
-                    decoration: const InputDecoration(labelText: 'Phone'),
-                  ),
-                  const SizedBox(height: Gap.md),
-                  TextFormField(
-                    controller: _address,
-                    maxLines: 2,
-                    textCapitalization: TextCapitalization.sentences,
-                    decoration: const InputDecoration(labelText: 'Address'),
-                  ),
-                  const SectionHeader('Money and time'),
-                  DropdownButtonFormField<String>(
-                    isExpanded: true,
-                    initialValue: _currency,
-                    decoration: const InputDecoration(labelText: 'Currency'),
-                    items: [
-                      for (final e in currencies.entries)
-                        DropdownMenuItem(value: e.key, child: Text(e.value)),
-                    ],
-                    onChanged: (v) => setState(() => _currency = v!),
-                  ),
-                  const SizedBox(height: Gap.md),
-                  DropdownButtonFormField<String>(
-                    isExpanded: true,
-                    initialValue: _timezone,
-                    decoration: const InputDecoration(labelText: 'Time zone'),
-                    items: [for (final t in timezones) DropdownMenuItem(value: t, child: Text(t))],
-                    onChanged: (v) => setState(() => _timezone = v!),
-                  ),
-                  const SizedBox(height: Gap.md),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(
-                        child: TextFormField(
-                          controller: _taxLabel,
-                          onChanged: (_) => setState(() {}),
-                          decoration: const InputDecoration(labelText: 'Tax name'),
-                          validator: (v) => requiredField(v, 'Enter a name, such as GST.'),
-                        ),
-                      ),
-                      const SizedBox(width: Gap.md),
-                      Expanded(
-                        child: TextFormField(
-                          controller: _taxRate,
-                          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                          decoration: const InputDecoration(labelText: 'Default rate (%)'),
-                          validator: (v) {
-                            final n = double.tryParse((v ?? '').trim());
-                            return n == null || n < 0 || n > 100 ? 'Enter 0 to 100.' : null;
-                          },
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: Gap.md),
-                  TextFormField(
-                    controller: _taxId,
-                    textCapitalization: TextCapitalization.characters,
-                    decoration: InputDecoration(
-                      labelText: '${taxIdName(_taxLabel.text)} (optional)',
-                      helperText: 'Printed on your quotations and invoices. Leave blank if you are not registered.',
-                      helperMaxLines: 2,
-                    ),
-                    validator: (v) => validateTaxId(v, taxLabel: _taxLabel.text),
-                    onChanged: (v) {
-                      final found = stateFromGstin(v);
-                      if (found.isNotEmpty && found != _state) setState(() => _state = found);
-                    },
-                  ),
-                  if (_taxLabel.text.trim().toUpperCase() == 'GST') ...[
-                    const SizedBox(height: Gap.md),
-                    StatePicker(
-                      label: 'Your state',
-                      value: _state,
-                      helper: 'Decides whether GST is shown as CGST + SGST (same state) or IGST (other states).',
-                      onChanged: (v) => setState(() => _state = v),
-                    ),
-                  ],
-                  const SectionHeader('Payment details on invoices'),
-                  TextFormField(
-                    controller: _payment,
-                    maxLines: 4,
-                    textCapitalization: TextCapitalization.sentences,
-                    decoration: const InputDecoration(
-                      labelText: 'How customers pay you',
-                      helperText:
-                          'For example your UPI ID and bank account. Printed on every invoice.',
-                      helperMaxLines: 2,
-                      alignLabelWithHint: true,
+                  Expanded(
+                    child: TextFormField(
+                      controller: _taxLabel,
+                      onChanged: (_) => setState(() {}),
+                      decoration: const InputDecoration(labelText: 'Tax name'),
+                      validator: (v) => requiredField(v, 'Enter a name, such as GST.'),
                     ),
                   ),
-                  const SectionHeader('Numbering and terms'),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(
-                        child: TextFormField(
-                          controller: _quotePrefix,
-                          textCapitalization: TextCapitalization.characters,
-                          decoration: const InputDecoration(labelText: 'Quotation prefix'),
-                          validator: prefix,
-                        ),
-                      ),
-                      const SizedBox(width: Gap.md),
-                      Expanded(
-                        child: TextFormField(
-                          controller: _invoicePrefix,
-                          textCapitalization: TextCapitalization.characters,
-                          decoration: const InputDecoration(labelText: 'Invoice prefix'),
-                          validator: prefix,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: Gap.xs),
-                  Text(
-                    'Existing documents keep their numbers. New ones use the new prefix.',
-                    style: Type.micro,
-                  ),
-                  const SizedBox(height: Gap.md),
-                  TextFormField(
-                    controller: _terms,
-                    maxLines: 4,
-                    textCapitalization: TextCapitalization.sentences,
-                    decoration: const InputDecoration(
-                      labelText: 'Default terms',
-                      helperText: 'Pre-filled on every new quotation and invoice.',
-                      alignLabelWithHint: true,
+                  const SizedBox(width: Gap.md),
+                  Expanded(
+                    child: TextFormField(
+                      controller: _taxRate,
+                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                      decoration: const InputDecoration(labelText: 'Default rate (%)'),
+                      validator: (v) {
+                        final n = double.tryParse((v ?? '').trim());
+                        return n == null || n < 0 || n > 100 ? 'Enter 0 to 100.' : null;
+                      },
                     ),
                   ),
-                  const SizedBox(height: Gap.lg),
-                  FilledButton(onPressed: _save, child: const Text('Save settings')),
                 ],
               ),
-            ),
+              const SizedBox(height: Gap.md),
+              TextFormField(
+                controller: _taxId,
+                textCapitalization: TextCapitalization.characters,
+                decoration: InputDecoration(
+                  labelText: '${taxIdName(_taxLabel.text)} (optional)',
+                  helperText: 'Printed on your quotations and invoices. Leave blank if you are not registered.',
+                  helperMaxLines: 2,
+                ),
+                validator: (v) => validateTaxId(v, taxLabel: _taxLabel.text),
+                onChanged: (v) {
+                  final found = stateFromGstin(v);
+                  if (found.isNotEmpty && found != _state) setState(() => _state = found);
+                },
+              ),
+              if (_taxLabel.text.trim().toUpperCase() == 'GST') ...[
+                const SizedBox(height: Gap.md),
+                StatePicker(
+                  label: 'Your state',
+                  value: _state,
+                  helper: 'Customers in your state are billed CGST and SGST. Customers elsewhere are billed IGST.',
+                  onChanged: (v) => setState(() => _state = v),
+                ),
+              ],
+              const SectionHeader('Payment details on invoices'),
+              TextFormField(
+                controller: _payment,
+                maxLines: 4,
+                textCapitalization: TextCapitalization.sentences,
+                decoration: const InputDecoration(
+                  labelText: 'How customers pay you',
+                  helperText: 'For example your UPI ID and bank account. Printed on every invoice.',
+                  helperMaxLines: 2,
+                  alignLabelWithHint: true,
+                ),
+              ),
+              const SectionHeader('Numbering and terms'),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: TextFormField(
+                      controller: _quotePrefix,
+                      textCapitalization: TextCapitalization.characters,
+                      decoration: const InputDecoration(labelText: 'Quotation prefix'),
+                      validator: prefix,
+                    ),
+                  ),
+                  const SizedBox(width: Gap.md),
+                  Expanded(
+                    child: TextFormField(
+                      controller: _invoicePrefix,
+                      textCapitalization: TextCapitalization.characters,
+                      decoration: const InputDecoration(labelText: 'Invoice prefix'),
+                      validator: prefix,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: Gap.xs),
+              Text(
+                'Existing documents keep their numbers. New ones use the new prefix.',
+                style: Type.micro,
+              ),
+              const SizedBox(height: Gap.md),
+              TextFormField(
+                controller: _terms,
+                maxLines: 4,
+                textCapitalization: TextCapitalization.sentences,
+                decoration: const InputDecoration(
+                  labelText: 'Default terms',
+                  helperText: 'Pre-filled on every new quotation and invoice.',
+                  alignLabelWithHint: true,
+                ),
+              ),
+              const SizedBox(height: Gap.lg),
+              FilledButton(onPressed: _save, child: const Text('Save settings')),
+            ],
           ),
         ),
       ),

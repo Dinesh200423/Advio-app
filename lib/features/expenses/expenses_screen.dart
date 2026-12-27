@@ -28,7 +28,7 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
     final me = ref.watch(currentMemberProvider);
     if (!me.role.canSeeMoney) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Expenses')),
+        appBar: AppBar(leading: backOrHome(context), title: const Text('Expenses')),
         body: const SafeArea(
           child: Frame(
             child: Padding(
@@ -54,6 +54,7 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
 
     return Scaffold(
       appBar: AppBar(
+        leading: backOrHome(context),
         title: const Text('Expenses'),
         actions: [
           TextButton(
@@ -62,55 +63,52 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
           ),
         ],
       ),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(Gap.lg, 0, Gap.lg, Gap.xl),
-          child: Frame(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                FilterChips<ReportRange>(
-                  options: [for (final r in ReportRange.values) (r, r.label)],
-                  selected: _range,
-                  onSelected: (r) => setState(() => _range = r),
-                ),
-                const SizedBox(height: Gap.sm),
-                FilterChips<ExpenseCategory?>(
-                  options: [
-                    (null, 'All categories'),
-                    for (final c in ExpenseCategory.values)
-                      if (inRange.any((e) => e.category == c)) (c, c.label),
-                  ],
-                  selected: _category,
-                  onSelected: (c) => setState(() => _category = c),
-                ),
-                const SizedBox(height: Gap.lg),
-                Figure(money(total, currency), 'Spent, ${plural(shown.length, 'expense')}'),
-                const SizedBox(height: Gap.md),
-                if (shown.isEmpty)
-                  EmptyNote(
-                    title: 'No expenses here',
-                    body: 'Record what the business pays for, so reports can show your profit.',
-                    action: 'Add expense',
-                    onAction: () => context.push('/expenses/new'),
-                  )
-                else
-                  for (var i = 0; i < shown.length; i++)
-                    RuledRow(
-                      title: shown[i].title,
-                      subtitle: [
-                        shown[i].category.label,
-                        if (shown[i].vendor.isNotEmpty) shown[i].vendor,
-                        if (members.firstName(shown[i].byId) case final who?) 'by $who',
-                      ].join(' · '),
-                      trailing: Text(money(shown[i].amount, currency), style: Type.figure),
-                      trailingNote: shortDate(shown[i].date, now),
-                      onTap: () => context.push('/expenses/${shown[i].id}'),
-                      last: i == shown.length - 1,
-                    ),
-              ],
+      body: PageScroll(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            FilterChips<ReportRange>(
+              options: [for (final r in ReportRange.values) (r, r.label)],
+              selected: _range,
+              onSelected: (r) => setState(() => _range = r),
             ),
-          ),
+            const SizedBox(height: Gap.sm),
+            FilterChips<ExpenseCategory?>(
+              options: [
+                (null, 'All categories'),
+                for (final c in ExpenseCategory.values)
+                  if (inRange.any((e) => e.category == c)) (c, c.label),
+              ],
+              selected: _category,
+              onSelected: (c) => setState(() => _category = c),
+            ),
+            const SizedBox(height: Gap.lg),
+            Figure(money(total, currency), 'Spent, ${plural(shown.length, 'expense')}'),
+            const SizedBox(height: Gap.md),
+            if (shown.isEmpty)
+              EmptyNote(
+                title: 'No expenses here',
+                body: 'Record what the business pays for, so reports can show your profit.',
+                action: 'Add expense',
+                onAction: () => context.push('/expenses/new'),
+              )
+            else
+              RowList(
+                key: ValueKey('$_range|$_category'),
+                count: shown.length,
+                builder: (i) => RuledRow(
+                  title: shown[i].title,
+                  subtitle: [
+                    shown[i].category.label,
+                    if (shown[i].vendor.isNotEmpty) shown[i].vendor,
+                    if (members.firstName(shown[i].byId) case final who?) 'by $who',
+                  ].join(' · '),
+                  trailing: Text(money(shown[i].amount, currency), style: Type.figure),
+                  trailingNote: shortDate(shown[i].date, now),
+                  onTap: () => context.push('/expenses/${shown[i].id}'),
+                ),
+              ),
+          ],
         ),
       ),
     );

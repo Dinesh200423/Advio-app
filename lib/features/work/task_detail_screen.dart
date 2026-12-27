@@ -90,31 +90,30 @@ class _TaskDetailScreenState extends ConsumerState<TaskDetailScreen> {
           const SizedBox(width: Gap.sm),
         ],
       ),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(Gap.lg, 0, Gap.lg, Gap.xl),
-          child: Frame(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+      body: PageScroll(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(task.title, style: Type.title),
+            const SizedBox(height: Gap.sm),
+            Wrap(
+              spacing: Gap.sm,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                Text(task.title, style: Type.title),
-                const SizedBox(height: Gap.sm),
-                Wrap(
-                  spacing: Gap.sm,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    StatusLabel(task.status.label, color: taskStatusColor(task.status)),
-                    Text('${task.priority.label} priority', style: Type.small),
-                    if (late) const StatusLabel('Overdue', color: Palette.clay),
-                  ],
-                ),
-                const SectionHeader('Status'),
-                FilterChips<TaskStatus>(
-                  options: [for (final s in TaskStatus.values) (s, s.label)],
-                  selected: task.status,
-                  onSelected: (s) => ref.read(tasksProvider.notifier).setStatus(id, s),
-                ),
-                const SectionHeader('Details'),
+                StatusLabel(task.status.label, color: taskStatusColor(task.status)),
+                Text('${task.priority.label} priority', style: Type.small),
+                if (late) const StatusLabel('Overdue', color: Palette.clay),
+              ],
+            ),
+            const SectionHeader('Status'),
+            FilterChips<TaskStatus>(
+              options: [for (final s in TaskStatus.values) (s, s.label)],
+              selected: task.status,
+              onSelected: (s) => ref.read(tasksProvider.notifier).setStatus(id, s),
+            ),
+            const SectionHeader('Details'),
+            FactCard(
+              children: [
                 FactRow('Assigned to', Text(members.byId(task.assigneeId)?.name ?? 'Nobody')),
                 FactRow(
                   'Due',
@@ -128,10 +127,7 @@ class _TaskDetailScreenState extends ConsumerState<TaskDetailScreen> {
                     'Project',
                     InkWell(
                       onTap: () => context.push('/work/projects/${project.id}'),
-                      child: Text(
-                        project.name,
-                        style: Type.body.copyWith(decoration: TextDecoration.underline),
-                      ),
+                      child: Text(project.name, style: Type.body.copyWith(color: Palette.link)),
                     ),
                   ),
                 if (customers.byId(task.customerId) != null)
@@ -141,48 +137,48 @@ class _TaskDetailScreenState extends ConsumerState<TaskDetailScreen> {
                       onTap: () => context.push('/customers/${task.customerId}'),
                       child: Text(
                         customers.nameOf(task.customerId)!,
-                        style: Type.body.copyWith(decoration: TextDecoration.underline),
+                        style: Type.body.copyWith(color: Palette.link),
                       ),
                     ),
                   ),
-                if (task.description.isNotEmpty) ...[
-                  const SectionHeader('Details'),
-                  Text(task.description, style: Type.body),
-                ],
-                const SectionHeader('Comments'),
-                TextField(
-                  controller: _comment,
-                  minLines: 1,
-                  maxLines: 3,
-                  textCapitalization: TextCapitalization.sentences,
-                  decoration: InputDecoration(
-                    hintText: 'Write a comment',
-                    suffixIcon: TextButton(onPressed: _addComment, child: const Text('Post')),
-                  ),
-                  onSubmitted: (_) => _addComment(),
-                ),
-                const SizedBox(height: Gap.sm),
-                if (task.comments.isEmpty)
-                  const Padding(
-                    padding: EdgeInsets.symmetric(vertical: Gap.md),
-                    child: Text('No comments yet.', style: Type.small),
-                  )
-                else
-                  for (var i = 0; i < task.comments.length; i++)
-                    RuledRow(
-                      title: task.comments[i].text,
-                      subtitle:
-                          '${members.firstName(task.comments[i].byId) ?? 'Someone'} · ${relativeDay(task.comments[i].at, now)}',
-                      last: i == task.comments.length - 1,
-                    ),
-                const SizedBox(height: Gap.lg),
-                SizedBox(
-                  width: double.infinity,
-                  child: OutlinedButton(onPressed: _delete, child: const Text('Delete task')),
-                ),
               ],
             ),
-          ),
+            if (task.description.isNotEmpty) ...[
+              const SectionHeader('Details'),
+              Text(task.description, style: Type.body),
+            ],
+            const SectionHeader('Comments'),
+            TextField(
+              controller: _comment,
+              minLines: 1,
+              maxLines: 3,
+              textCapitalization: TextCapitalization.sentences,
+              decoration: InputDecoration(
+                hintText: 'Write a comment',
+                suffixIcon: TextButton(onPressed: _addComment, child: const Text('Post')),
+              ),
+              onSubmitted: (_) => _addComment(),
+            ),
+            const SizedBox(height: Gap.sm),
+            if (task.comments.isEmpty)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: Gap.md),
+                child: Text('No comments yet.', style: Type.small),
+              )
+            else
+              for (var i = 0; i < task.comments.length; i++)
+                RuledRow(
+                  title: task.comments[i].text,
+                  subtitle:
+                      '${members.firstName(task.comments[i].byId) ?? 'Someone'} · ${relativeDay(task.comments[i].at, now)}',
+                  last: i == task.comments.length - 1,
+                ),
+            const SizedBox(height: Gap.lg),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton(onPressed: _delete, child: const Text('Delete task')),
+            ),
+          ],
         ),
       ),
     );

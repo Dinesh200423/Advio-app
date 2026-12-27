@@ -38,44 +38,40 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('My profile')),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(Gap.lg, Gap.sm, Gap.lg, Gap.xl),
-          child: Frame(
-            child: Form(
-              key: _form,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  TextFormField(
-                    controller: _name,
-                    textCapitalization: TextCapitalization.words,
-                    decoration: const InputDecoration(labelText: 'Full name'),
-                    validator: (v) => requiredField(v, 'Enter your name.'),
-                  ),
-                  const SizedBox(height: Gap.md),
-                  TextFormField(
-                    controller: _phone,
-                    keyboardType: TextInputType.phone,
-                    decoration: const InputDecoration(labelText: 'Phone (optional)'),
-                  ),
-                  const SizedBox(height: Gap.md),
-                  TextFormField(
-                    initialValue: _me.email,
-                    readOnly: true,
-                    decoration: const InputDecoration(
-                      labelText: 'Email',
-                      helperText: 'This is your sign-in and cannot change here.',
-                    ),
-                  ),
-                  const SizedBox(height: Gap.md),
-                  Text('Your role is ${_me.role.label}.', style: Type.small),
-                  const SizedBox(height: Gap.lg),
-                  FilledButton(onPressed: _save, child: const Text('Save changes')),
-                ],
+      appBar: AppBar(leading: backOrHome(context), title: const Text('My profile')),
+      body: PageScroll(
+        top: Gap.sm,
+        child: Form(
+          key: _form,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              TextFormField(
+                controller: _name,
+                textCapitalization: TextCapitalization.words,
+                decoration: const InputDecoration(labelText: 'Full name'),
+                validator: (v) => requiredField(v, 'Enter your name.'),
               ),
-            ),
+              const SizedBox(height: Gap.md),
+              TextFormField(
+                controller: _phone,
+                keyboardType: TextInputType.phone,
+                decoration: const InputDecoration(labelText: 'Phone (optional)'),
+              ),
+              const SizedBox(height: Gap.md),
+              TextFormField(
+                initialValue: _me.email,
+                readOnly: true,
+                decoration: const InputDecoration(
+                  labelText: 'Email',
+                  helperText: 'This is your sign-in and cannot change here.',
+                ),
+              ),
+              const SizedBox(height: Gap.md),
+              Text('Your role is ${_me.role.label}.', style: Type.small),
+              const SizedBox(height: Gap.lg),
+              FilledButton(onPressed: _save, child: const Text('Save changes')),
+            ],
           ),
         ),
       ),

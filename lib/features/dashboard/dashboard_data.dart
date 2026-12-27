@@ -6,6 +6,7 @@ import '../../data/session.dart';
 import '../../domain/entities.dart';
 import '../../domain/enums.dart';
 import '../../domain/permissions.dart';
+import '../../ui/format.dart';
 
 enum Tone { normal, urgent }
 
@@ -66,6 +67,7 @@ final dashboardProvider = Provider<DashboardData>((ref) {
   final now = ref.watch(nowProvider);
   final today = DateTime(now.year, now.month, now.day);
   final leads = ref.watch(visibleLeadsProvider).where((l) => !l.archived).toList();
+  final currency = ref.watch(businessProvider.select((b) => b.currency));
   final showMoney = ref.watch(currentMemberProvider).role.canSeeMoney;
   final customers = ref.watch(customersProvider).where((c) => !c.archived).toList();
   final projects = ref.watch(projectsProvider);
@@ -119,7 +121,7 @@ final dashboardProvider = Provider<DashboardData>((ref) {
   final activity = <ActivityItem>[
     for (final l in leads) ActivityItem('New lead: ${l.displayName}', l.createdAt),
     for (final p in payments)
-      ActivityItem('Payment of ${p.amount.toStringAsFixed(0)} recorded', p.date),
+      ActivityItem('Payment of ${money(p.amount, currency)} recorded', p.date),
     for (final q in quotations) ActivityItem('${q.number} ${q.status.label.toLowerCase()}', q.date),
   ]..sort((a, b) => b.at.compareTo(a.at));
 

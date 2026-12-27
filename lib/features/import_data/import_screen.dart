@@ -103,7 +103,7 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
     final role = ref.watch(currentMemberProvider).role;
     if (!role.canSeeMoney) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Import')),
+        appBar: AppBar(leading: backOrHome(context), title: const Text('Import')),
         body: const SafeArea(
           child: Frame(
             child: Padding(
@@ -119,16 +119,12 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
     }
     final plan = _done == null && _fileName != null ? _plan() : null;
     return Scaffold(
-      appBar: AppBar(title: const Text('Import from a file')),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(Gap.lg, Gap.sm, Gap.lg, Gap.xl),
-          child: Frame(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [if (_done != null) ..._finished(context, _done!) else ..._steps(plan)],
-            ),
-          ),
+      appBar: AppBar(leading: backOrHome(context), title: const Text('Import from a file')),
+      body: PageScroll(
+        top: Gap.sm,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [if (_done != null) ..._finished(context, _done!) else ..._steps(plan)],
         ),
       ),
     );

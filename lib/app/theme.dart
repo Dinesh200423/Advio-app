@@ -15,11 +15,11 @@ ThemeData buildTheme() {
   );
 
   OutlineInputBorder border(Color c, [double w = 1]) => OutlineInputBorder(
-    borderRadius: BorderRadius.circular(12),
+    borderRadius: BorderRadius.circular(14),
     borderSide: BorderSide(color: c, width: w),
   );
 
-  final shape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(12));
+  const shape = StadiumBorder();
   const buttonText = TextStyle(
     fontFamily: 'Inter',
     fontSize: 15,
@@ -44,12 +44,12 @@ ThemeData buildTheme() {
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
       fillColor: Palette.surface,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
       hintStyle: Type.body.copyWith(color: Palette.mute),
       labelStyle: Type.small,
       floatingLabelStyle: Type.small.copyWith(color: Palette.ink),
-      border: border(Palette.line),
-      enabledBorder: border(Palette.line),
+      border: border(Palette.edge),
+      enabledBorder: border(Palette.edge),
       focusedBorder: border(Palette.ink, 1.5),
       errorBorder: border(Palette.clay),
       focusedErrorBorder: border(Palette.clay, 1.5),
@@ -71,31 +71,44 @@ ThemeData buildTheme() {
       style: OutlinedButton.styleFrom(
         foregroundColor: Palette.ink,
         minimumSize: const Size(0, 50),
-        side: const BorderSide(color: Palette.line),
+        side: const BorderSide(color: Palette.edge),
+        backgroundColor: Palette.surface,
         shape: shape,
         textStyle: buttonText,
       ),
     ),
     textButtonTheme: TextButtonThemeData(
-      style: TextButton.styleFrom(
-        foregroundColor: Palette.ink,
-        textStyle: buttonText.copyWith(
-          fontWeight: FontWeight.w500,
-          decoration: TextDecoration.underline,
-        ),
-      ),
+      style: TextButton.styleFrom(foregroundColor: Palette.link, textStyle: buttonText),
     ),
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,
       backgroundColor: Palette.ink,
       contentTextStyle: Type.body.copyWith(color: Colors.white),
-      shape: shape,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+    ),
+    checkboxTheme: const CheckboxThemeData(
+      shape: CircleBorder(),
+      side: BorderSide(color: Palette.mute, width: 1.6),
+    ),
+    dialogTheme: DialogThemeData(
+      backgroundColor: Palette.surface,
+      surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      titleTextStyle: Type.heading.copyWith(fontSize: 19),
+      contentTextStyle: Type.body.copyWith(color: Palette.graphite),
+    ),
+    bottomSheetTheme: const BottomSheetThemeData(
+      backgroundColor: Palette.paper,
+      surfaceTintColor: Colors.transparent,
+      dragHandleColor: Palette.edge,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
     ),
     textTheme: const TextTheme(
       bodyMedium: Type.body,
       bodyLarge: Type.body,
       bodySmall: Type.small,
-      titleMedium: Type.heading,
+      // Dropdowns take this style, and should read like every other field.
+      titleMedium: Type.body,
       titleLarge: Type.title,
     ),
   );

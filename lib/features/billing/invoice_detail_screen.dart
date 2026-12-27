@@ -18,22 +18,26 @@ import '../../ui/status.dart';
 import '../../ui/widgets.dart';
 import 'document_pdf.dart';
 import 'pdf_button.dart';
+import 'send_document.dart';
 
 class InvoiceDetailScreen extends ConsumerWidget {
   const InvoiceDetailScreen({super.key, required this.invoiceId});
   final String invoiceId;
 
-  Future<bool> _confirm(BuildContext context, String title, String body, String action) async {
+  Future<bool> _confirm(
+    BuildContext context,
+    String title,
+    String body,
+    String action, {
+    String back = 'Keep it',
+  }) async {
     final yes = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text(title),
         content: Text(body),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Keep it'),
-          ),
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: Text(back)),
           TextButton(onPressed: () => Navigator.pop(dialogContext, true), child: Text(action)),
         ],
       ),
@@ -84,6 +88,23 @@ class InvoiceDetailScreen extends ConsumerWidget {
       ),
     );
 
+    DocumentData document() => DocumentData(
+      title: 'Invoice',
+      number: invoice.number,
+      business: business,
+      customer: customer!,
+      dates: [
+        ('Issued', shortDate(invoice.issueDate, now)),
+        ('Due', shortDate(invoice.dueDate, now)),
+      ],
+      items: invoice.items,
+      totals: invoice.totals,
+      terms: invoice.terms,
+      paid: view.paid,
+      paymentDetails: business.paymentDetails,
+      placeOfSupply: invoice.placeOfSupply,
+    );
+
     return Scaffold(
       appBar: AppBar(
         actions: [
@@ -95,35 +116,34 @@ class InvoiceDetailScreen extends ConsumerWidget {
           const SizedBox(width: Gap.sm),
         ],
       ),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(Gap.lg, 0, Gap.lg, Gap.xl),
-          child: Frame(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(invoice.number, style: Type.title),
-                const SizedBox(height: 2),
-                InkWell(
-                  onTap: customer == null ? null : () => context.push('/customers/${customer.id}'),
-                  child: Text(
-                    customer?.displayName ?? 'Unknown customer',
-                    style: Type.small.copyWith(fontSize: 15, decoration: TextDecoration.underline),
-                  ),
-                ),
-                const SizedBox(height: Gap.sm),
-                StatusLabel(view.status.label, color: invoiceStatusColor(view.status)),
-                if (!isDraft && !cancelled) ...[
-                  const SizedBox(height: Gap.md),
-                  Row(
-                    children: [
-                      Expanded(child: Figure(money(view.balance, cur), 'Balance due')),
-                      const SizedBox(width: 12),
-                      Expanded(child: Figure(money(view.paid, cur), 'Paid so far')),
-                    ],
-                  ),
+      body: PageScroll(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(invoice.number, style: Type.title),
+            const SizedBox(height: 2),
+            InkWell(
+              onTap: customer == null ? null : () => context.push('/customers/${customer.id}'),
+              child: Text(
+                customer?.displayName ?? 'Unknown customer',
+                style: Type.small.copyWith(fontSize: 15, color: Palette.link),
+              ),
+            ),
+            const SizedBox(height: Gap.sm),
+            StatusLabel(view.status.label, color: invoiceStatusColor(view.status)),
+            if (!isDraft && !cancelled) ...[
+              const SizedBox(height: Gap.md),
+              Row(
+                children: [
+                  Expanded(child: Figure(money(view.balance, cur), 'Balance due')),
+                  const SizedBox(width: 12),
+                  Expanded(child: Figure(money(view.paid, cur), 'Paid so far')),
                 ],
-                const SectionHeader('Details'),
+              ),
+            ],
+            const SectionHeader('Details'),
+            FactCard(
+              children: [
                 FactRow('Issued', Text(shortDate(invoice.issueDate, now))),
                 FactRow(
                   'Due',
@@ -140,133 +160,133 @@ class InvoiceDetailScreen extends ConsumerWidget {
                     'Quotation',
                     InkWell(
                       onTap: () => context.push('/billing/quotations/${quotation.id}'),
-                      child: Text(
-                        quotation.number,
-                        style: Type.body.copyWith(decoration: TextDecoration.underline),
-                      ),
+                      child: Text(quotation.number, style: Type.body.copyWith(color: Palette.link)),
                     ),
                     last: true,
                   ),
-                const SectionHeader('Items'),
-                for (var i = 0; i < invoice.items.length; i++)
-                  RuledRow(
-                    title: invoice.items[i].description,
-                    subtitle: itemSubtitle(invoice.items[i], cur),
-                    trailing: Text(money(invoice.items[i].amount, cur), style: Type.figure),
-                    last: i == invoice.items.length - 1,
-                  ),
-                const SizedBox(height: Gap.md),
-                TotalsBlock(
-                  totals: invoice.totals,
-                  currency: cur,
-                  taxLabel: business.taxLabel,
-                  mode: taxModeFor(
-                    taxLabel: business.taxLabel,
-                    businessState: business.stateCode,
-                    placeOfSupply: invoice.placeOfSupply,
-                  ),
-                ),
-                if (invoice.placeOfSupply.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(top: Gap.xs),
-                    child: Text(
-                      'Place of supply: ${stateLabel(invoice.placeOfSupply)}',
-                      style: Type.micro,
-                    ),
-                  ),
-                if (payments.isNotEmpty) ...[
-                  const SectionHeader('Payments'),
-                  for (var i = 0; i < payments.length; i++)
-                    _PaymentRow(
-                      payment: payments[i],
-                      currency: cur,
-                      now: now,
-                      last: i == payments.length - 1,
-                      onRemove: () async {
-                        final ok = await _confirm(
-                          context,
-                          'Remove this payment?',
-                          'The balance due goes back up by ${money(payments[i].amount, cur)}.',
-                          'Remove',
-                        );
-                        if (ok) ref.read(paymentsProvider.notifier).remove(payments[i].id);
-                      },
-                    ),
-                ],
-                if (invoice.terms.isNotEmpty) ...[
-                  const SectionHeader('Terms'),
-                  Text(invoice.terms, style: Type.small),
-                ],
-                const SizedBox(height: Gap.lg),
-                if (isDraft)
-                  filled('Issue invoice', () {
-                    notifier.setStatus(invoiceId, InvoiceStatus.issued);
-                    ref
-                        .read(alertsProvider)
-                        .invoiceIssued(invoice, customer?.displayName ?? 'A customer');
-                  }),
-                if (view.isOwed)
-                  filled(
-                    'Record payment',
-                    () => context.push('/billing/invoices/$invoiceId/payment'),
-                  ),
-                if (customer != null)
-                  DownloadPdfButton(
-                    data: () => DocumentData(
-                      title: 'Invoice',
-                      number: invoice.number,
-                      business: business,
-                      customer: customer,
-                      dates: [
-                        ('Issued', shortDate(invoice.issueDate, now)),
-                        ('Due', shortDate(invoice.dueDate, now)),
-                      ],
-                      items: invoice.items,
-                      totals: invoice.totals,
-                      terms: invoice.terms,
-                      paid: view.paid,
-                      paymentDetails: business.paymentDetails,
-                      placeOfSupply: invoice.placeOfSupply,
-                    ),
-                  ),
-                const SizedBox(height: Gap.sm),
-                if (isDraft)
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: TextButton(
-                      onPressed: () async {
-                        final ok = await _confirm(
-                          context,
-                          'Delete this draft?',
-                          'Only drafts can be deleted. This cannot be undone.',
-                          'Delete',
-                        );
-                        if (ok && context.mounted) {
-                          notifier.remove(invoiceId);
-                          context.pop();
-                        }
-                      },
-                      child: const Text('Delete draft'),
-                    ),
-                  ),
-                if (view.isOwed && view.paid == 0)
-                  outlined('Cancel invoice', () async {
-                    final ok = await _confirm(
-                      context,
-                      'Cancel this invoice?',
-                      'It stays on record as cancelled and no payment can be added.',
-                      'Cancel invoice',
-                    );
-                    if (ok) notifier.setStatus(invoiceId, InvoiceStatus.cancelled);
-                  }),
-                if (!isDraft)
-                  const Text(
-                    'An issued invoice can no longer be edited. Cancel it and create a new one if something is wrong.',
-                    style: Type.micro,
-                  ),
               ],
             ),
-          ),
+            const SectionHeader('Items'),
+            for (var i = 0; i < invoice.items.length; i++)
+              RuledRow(
+                title: invoice.items[i].description,
+                subtitle: itemSubtitle(invoice.items[i], cur),
+                trailing: Text(money(invoice.items[i].amount, cur), style: Type.figure),
+                last: i == invoice.items.length - 1,
+              ),
+            const SizedBox(height: Gap.md),
+            TotalsBlock(
+              totals: invoice.totals,
+              currency: cur,
+              taxLabel: business.taxLabel,
+              mode: taxModeFor(
+                taxLabel: business.taxLabel,
+                businessState: business.stateCode,
+                placeOfSupply: invoice.placeOfSupply,
+              ),
+            ),
+            if (invoice.placeOfSupply.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: Gap.xs),
+                child: Text(
+                  'Place of supply: ${stateLabel(invoice.placeOfSupply)}',
+                  style: Type.micro,
+                ),
+              ),
+            if (payments.isNotEmpty) ...[
+              const SectionHeader('Payments'),
+              for (var i = 0; i < payments.length; i++)
+                _PaymentRow(
+                  payment: payments[i],
+                  currency: cur,
+                  now: now,
+                  last: i == payments.length - 1,
+                  onRemove: () async {
+                    final ok = await _confirm(
+                      context,
+                      'Remove this payment?',
+                      'The balance due goes back up by ${money(payments[i].amount, cur)}.',
+                      'Remove',
+                    );
+                    if (ok) ref.read(paymentsProvider.notifier).remove(payments[i].id);
+                  },
+                ),
+            ],
+            if (invoice.terms.isNotEmpty) ...[
+              const SectionHeader('Terms'),
+              Text(invoice.terms, style: Type.small),
+            ],
+            const SizedBox(height: Gap.lg),
+            if (isDraft)
+              filled('Issue invoice', () async {
+                final ok = await _confirm(
+                  context,
+                  'Issue ${invoice.number}?',
+                  '${customer?.displayName ?? 'The customer'} will owe ${money(invoice.totals.total, cur)}. '
+                      'After this you cannot edit or delete it, only cancel it.',
+                  'Issue',
+                  back: 'Go back',
+                );
+                if (!ok || !context.mounted) return;
+                notifier.setStatus(invoiceId, InvoiceStatus.issued);
+                ref
+                    .read(alertsProvider)
+                    .invoiceIssued(invoice, customer?.displayName ?? 'A customer');
+              }),
+            if (view.isOwed)
+              filled('Record payment', () => context.push('/billing/invoices/$invoiceId/payment')),
+            if (customer != null && !isDraft && !cancelled)
+              SendButton(
+                label: view.status == InvoiceStatus.overdue
+                    ? 'Send a reminder'
+                    : 'Send to customer',
+                data: document,
+                message: () => invoiceMessage(
+                  invoice,
+                  status: view.status,
+                  balance: view.balance,
+                  customer: customer,
+                  business: business,
+                  now: now,
+                ),
+              ),
+            if (customer != null) DownloadPdfButton(data: document),
+            const SizedBox(height: Gap.sm),
+            if (isDraft)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton(
+                  onPressed: () async {
+                    final ok = await _confirm(
+                      context,
+                      'Delete this draft?',
+                      'Only drafts can be deleted. This cannot be undone.',
+                      'Delete',
+                    );
+                    if (ok && context.mounted) {
+                      notifier.remove(invoiceId);
+                      context.pop();
+                    }
+                  },
+                  child: const Text('Delete draft'),
+                ),
+              ),
+            if (view.isOwed && view.paid == 0)
+              outlined('Cancel invoice', () async {
+                final ok = await _confirm(
+                  context,
+                  'Cancel this invoice?',
+                  'It stays on record as cancelled and no payment can be added.',
+                  'Cancel invoice',
+                );
+                if (ok) notifier.setStatus(invoiceId, InvoiceStatus.cancelled);
+              }),
+            if (!isDraft)
+              const Text(
+                'An issued invoice can no longer be edited. Cancel it and create a new one if something is wrong.',
+                style: Type.micro,
+              ),
+          ],
         ),
       ),
     );

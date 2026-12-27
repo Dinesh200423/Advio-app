@@ -263,13 +263,16 @@ final remoteProvider = Provider<Backend?>((ref) {
 class BusinessNotifier extends Notifier<Business> {
   StreamSubscription<void>? _changes;
 
+  /// Finishes when the first load from the server does. False if it could not be loaded.
+  Future<bool> firstLoad = Future.value(true);
+
   @override
   Business build() {
     final remote = ref.watch(remoteProvider);
     if (remote != null) {
       _changes = remote.changes('businesses').listen((_) => reload());
       ref.onDispose(() => _changes?.cancel());
-      Future.microtask(reload);
+      firstLoad = Future.microtask(reload);
       return const Business(name: '', type: '');
     }
     return ref.watch(sessionProvider.select((s) => s.demo))
@@ -287,14 +290,16 @@ class BusinessNotifier extends Notifier<Business> {
         : const Business(name: '', type: '');
   }
 
-  Future<void> reload() async {
+  Future<bool> reload() async {
     final remote = ref.read(remoteProvider);
-    if (remote == null) return;
+    if (remote == null) return true;
     try {
       final rows = await remote.select('businesses');
       if (rows.isNotEmpty) state = businessFromRow(rows.first);
+      return rows.isNotEmpty;
     } on BackendFailure catch (e) {
       ref.read(syncErrorsProvider.notifier).report(e);
+      return false;
     }
   }
 
@@ -325,6 +330,9 @@ const monthlyPrice = 499.0;
 class SubscriptionNotifier extends Notifier<Subscription> {
   StreamSubscription<void>? _changes;
 
+  /// Finishes when the first load from the server does. False if it could not be loaded.
+  Future<bool> firstLoad = Future.value(true);
+
   @override
   Subscription build() {
     final remote = ref.watch(remoteProvider);
@@ -334,7 +342,7 @@ class SubscriptionNotifier extends Notifier<Subscription> {
       // moment a payment goes through.
       _changes = remote.changes('subscriptions').listen((_) => reload());
       ref.onDispose(() => _changes?.cancel());
-      Future.microtask(reload);
+      firstLoad = Future.microtask(reload);
     }
     return Subscription(
       state: SubscriptionState.trialing,
@@ -342,14 +350,16 @@ class SubscriptionNotifier extends Notifier<Subscription> {
     );
   }
 
-  Future<void> reload() async {
+  Future<bool> reload() async {
     final remote = ref.read(remoteProvider);
-    if (remote == null) return;
+    if (remote == null) return true;
     try {
       final rows = await remote.select('subscriptions');
       if (rows.isNotEmpty) state = subscriptionFromRow(rows.first);
+      return true;
     } on BackendFailure catch (e) {
       ref.read(syncErrorsProvider.notifier).report(e);
+      return false;
     }
   }
 

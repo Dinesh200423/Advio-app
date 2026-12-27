@@ -132,101 +132,94 @@ class _LeadFormScreenState extends ConsumerState<LeadFormScreen> {
     final editing = _existing != null;
     return Scaffold(
       appBar: AppBar(title: Text(editing ? 'Edit lead' : 'New lead')),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(Gap.lg, Gap.sm, Gap.lg, Gap.xl),
-          child: Frame(
-            child: Form(
-              key: _form,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  TextFormField(
-                    controller: _name,
-                    textCapitalization: TextCapitalization.words,
-                    decoration: const InputDecoration(labelText: 'Contact name'),
-                    validator: (v) => requiredField(v, 'Enter the contact name.'),
-                  ),
-                  const SizedBox(height: Gap.md),
-                  TextFormField(
-                    controller: _company,
-                    textCapitalization: TextCapitalization.words,
-                    decoration: const InputDecoration(labelText: 'Company (optional)'),
-                  ),
-                  const SizedBox(height: Gap.md),
-                  TextFormField(
-                    controller: _phone,
-                    keyboardType: TextInputType.phone,
-                    decoration: const InputDecoration(labelText: 'Phone'),
-                    validator: (_) => _phone.text.trim().isEmpty && _email.text.trim().isEmpty
-                        ? 'Add a phone number or an email so you can reach them.'
-                        : null,
-                  ),
-                  const SizedBox(height: Gap.md),
-                  TextFormField(
-                    controller: _email,
-                    keyboardType: TextInputType.emailAddress,
-                    decoration: const InputDecoration(labelText: 'Email'),
-                    validator: (v) => (v == null || v.trim().isEmpty) ? null : emailField(v),
-                  ),
-                  const SizedBox(height: Gap.md),
-                  DropdownButtonFormField<LeadSource>(
-                    isExpanded: true,
-                    initialValue: _source,
-                    decoration: const InputDecoration(labelText: 'Where did they come from?'),
-                    items: [
-                      for (final s in LeadSource.values)
-                        DropdownMenuItem(value: s, child: Text(s.label)),
-                    ],
-                    onChanged: (v) => setState(() => _source = v!),
-                  ),
-                  const SizedBox(height: Gap.md),
-                  TextFormField(
-                    controller: _value,
-                    keyboardType: TextInputType.number,
-                    decoration: InputDecoration(
-                      labelText: 'Estimated value',
-                      prefixText: '${ref.watch(businessProvider).currency} ',
-                    ),
-                    validator: (v) =>
-                        (v == null ||
-                            v.trim().isEmpty ||
-                            double.tryParse(v.replaceAll(',', '').trim()) != null)
-                        ? null
-                        : 'Enter a number.',
-                  ),
-                  const SizedBox(height: Gap.md),
-                  DropdownButtonFormField<String>(
-                    isExpanded: true,
-                    initialValue: members.any((m) => m.id == _ownerId) ? _ownerId : null,
-                    decoration: const InputDecoration(labelText: 'Owner'),
-                    items: [
-                      for (final m in members) DropdownMenuItem(value: m.id, child: Text(m.name)),
-                    ],
-                    onChanged: (v) => setState(() => _ownerId = v),
-                  ),
-                  const SizedBox(height: Gap.md),
-                  DateField(
-                    label: 'Follow up on',
-                    value: _followUp,
-                    onChanged: (d) => setState(() => _followUp = d),
-                  ),
-                  const SizedBox(height: Gap.md),
-                  TextFormField(
-                    controller: _notes,
-                    minLines: 3,
-                    maxLines: 6,
-                    textCapitalization: TextCapitalization.sentences,
-                    decoration: const InputDecoration(labelText: 'Notes', alignLabelWithHint: true),
-                  ),
-                  const SizedBox(height: Gap.lg),
-                  FilledButton(
-                    onPressed: _save,
-                    child: Text(editing ? 'Save changes' : 'Save lead'),
-                  ),
-                ],
+      body: PageScroll(
+        top: Gap.sm,
+        child: Form(
+          key: _form,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              TextFormField(
+                controller: _name,
+                textCapitalization: TextCapitalization.words,
+                decoration: const InputDecoration(labelText: 'Contact name'),
+                validator: (v) => requiredField(v, 'Enter the contact name.'),
               ),
-            ),
+              const SizedBox(height: Gap.md),
+              TextFormField(
+                controller: _company,
+                textCapitalization: TextCapitalization.words,
+                decoration: const InputDecoration(labelText: 'Company (optional)'),
+              ),
+              const SizedBox(height: Gap.md),
+              TextFormField(
+                controller: _phone,
+                keyboardType: TextInputType.phone,
+                decoration: const InputDecoration(labelText: 'Phone'),
+                validator: (_) => _phone.text.trim().isEmpty && _email.text.trim().isEmpty
+                    ? 'Add a phone number or an email so you can reach them.'
+                    : null,
+              ),
+              const SizedBox(height: Gap.md),
+              TextFormField(
+                controller: _email,
+                keyboardType: TextInputType.emailAddress,
+                decoration: const InputDecoration(labelText: 'Email'),
+                validator: (v) => (v == null || v.trim().isEmpty) ? null : emailField(v),
+              ),
+              const SizedBox(height: Gap.md),
+              DropdownButtonFormField<LeadSource>(
+                isExpanded: true,
+                initialValue: _source,
+                decoration: const InputDecoration(labelText: 'Where did they come from?'),
+                items: [
+                  for (final s in LeadSource.values)
+                    DropdownMenuItem(value: s, child: Text(s.label)),
+                ],
+                onChanged: (v) => setState(() => _source = v!),
+              ),
+              const SizedBox(height: Gap.md),
+              TextFormField(
+                controller: _value,
+                keyboardType: TextInputType.number,
+                decoration: InputDecoration(
+                  labelText: 'Estimated value',
+                  prefixText: '${ref.watch(businessProvider).currency} ',
+                ),
+                validator: (v) =>
+                    (v == null ||
+                        v.trim().isEmpty ||
+                        double.tryParse(v.replaceAll(',', '').trim()) != null)
+                    ? null
+                    : 'Enter a number.',
+              ),
+              const SizedBox(height: Gap.md),
+              DropdownButtonFormField<String>(
+                isExpanded: true,
+                initialValue: members.any((m) => m.id == _ownerId) ? _ownerId : null,
+                decoration: const InputDecoration(labelText: 'Owner'),
+                items: [
+                  for (final m in members) DropdownMenuItem(value: m.id, child: Text(m.name)),
+                ],
+                onChanged: (v) => setState(() => _ownerId = v),
+              ),
+              const SizedBox(height: Gap.md),
+              DateField(
+                label: 'Follow up on',
+                value: _followUp,
+                onChanged: (d) => setState(() => _followUp = d),
+              ),
+              const SizedBox(height: Gap.md),
+              TextFormField(
+                controller: _notes,
+                minLines: 3,
+                maxLines: 6,
+                textCapitalization: TextCapitalization.sentences,
+                decoration: const InputDecoration(labelText: 'Notes', alignLabelWithHint: true),
+              ),
+              const SizedBox(height: Gap.lg),
+              FilledButton(onPressed: _save, child: Text(editing ? 'Save changes' : 'Save lead')),
+            ],
           ),
         ),
       ),

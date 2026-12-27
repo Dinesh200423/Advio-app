@@ -11,8 +11,6 @@ import '../../ui/format.dart';
 import '../../ui/inputs.dart';
 import '../../ui/widgets.dart';
 
-const _pageSize = 20;
-
 class LeadsScreen extends ConsumerStatefulWidget {
   const LeadsScreen({super.key});
   @override
@@ -22,7 +20,6 @@ class LeadsScreen extends ConsumerStatefulWidget {
 class _LeadsScreenState extends ConsumerState<LeadsScreen> {
   String _filter = 'all';
   String _query = '';
-  int _shown = _pageSize;
 
   bool _matches(Lead l) {
     if (_filter == 'archived') {
@@ -61,88 +58,60 @@ class _LeadsScreenState extends ConsumerState<LeadsScreen> {
       if (all.any((l) => l.archived)) ('archived', 'Archived'),
     ];
 
-    return SafeArea(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(Gap.lg, Gap.md, Gap.lg, Gap.xl),
-        child: Frame(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const SizedBox(height: Gap.sm),
-              Row(
-                children: [
-                  Expanded(child: Text('Leads', style: Type.title)),
-                  FilledButton(
-                    style: FilledButton.styleFrom(
-                      minimumSize: const Size(0, 40),
-                      padding: const EdgeInsets.symmetric(horizontal: 18),
-                    ),
-                    onPressed: () => context.push('/leads/new'),
-                    child: const Text('Add lead'),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 2),
-              Text(
-                active.isEmpty
-                    ? 'Everyone who asks about your work will appear here.'
-                    : '${open.length} open · ${money(pipeline, business.currency)} in the pipeline',
-                style: Type.small,
-              ),
-              const SizedBox(height: Gap.md),
-              TextField(
-                decoration: const InputDecoration(hintText: 'Search leads'),
-                onChanged: (v) => setState(() {
-                  _query = v;
-                  _shown = _pageSize;
-                }),
-              ),
-              const SizedBox(height: Gap.md),
-              FilterChips<String>(
-                options: options,
-                selected: _filter,
-                countOf: (k) => count(k),
-                onSelected: (v) => setState(() {
-                  _filter = v;
-                  _shown = _pageSize;
-                }),
-              ),
-              const SizedBox(height: Gap.sm),
-              if (visible.isEmpty)
-                active.isEmpty && _filter == 'all' && _query.isEmpty
-                    ? EmptyNote(
-                        title: 'No leads yet',
-                        body: 'Add the first person who has asked about your work, then follow them up from here.',
-                        action: 'Add your first lead',
-                        onAction: () => context.push('/leads/new'),
-                      )
-                    : const EmptyNote(
-                        title: 'No leads match',
-                        body: 'Try a different search or filter.',
-                      )
-              else ...[
-                for (var i = 0; i < visible.length && i < _shown; i++)
-                  _LeadRow(
-                    lead: visible[i],
-                    members: members,
-                    currency: business.currency,
-                    now: now,
-                    last: i == visible.length - 1 || i == _shown - 1,
-                  ),
-                if (visible.length > _shown)
-                  Padding(
-                    padding: const EdgeInsets.only(top: Gap.sm),
-                    child: Center(
-                      child: TextButton(
-                        onPressed: () => setState(() => _shown += _pageSize),
-                        child: Text('Show more (${visible.length - _shown} left)'),
-                      ),
-                    ),
-                  ),
-              ],
-            ],
+    return PageScroll(
+      top: Gap.md,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          PageSummary(
+            figure: active.isEmpty ? null : money(pipeline, business.currency),
+            label: active.isEmpty
+                ? 'Everyone who asks about your work will appear here.'
+                : 'in the pipeline, ${plural(open.length, 'open lead')}',
+            action: 'Add lead',
+            onAction: () => context.push('/leads/new'),
           ),
-        ),
+          const SizedBox(height: Gap.md),
+          TextField(
+            decoration: searchDecoration('Search leads'),
+            onChanged: (v) => setState(() {
+              _query = v;
+            }),
+          ),
+          const SizedBox(height: Gap.md),
+          FilterChips<String>(
+            options: options,
+            selected: _filter,
+            countOf: (k) => count(k),
+            onSelected: (v) => setState(() {
+              _filter = v;
+            }),
+          ),
+          const SizedBox(height: Gap.sm),
+          if (visible.isEmpty)
+            active.isEmpty && _filter == 'all' && _query.isEmpty
+                ? EmptyNote(
+                    title: 'No leads yet',
+                    body: 'Add the first person who has asked about your work, then follow them up from here.',
+                    action: 'Add your first lead',
+                    onAction: () => context.push('/leads/new'),
+                  )
+                : const EmptyNote(
+                    title: 'No leads match',
+                    body: 'Try a different search or filter.',
+                  )
+          else
+            RowList(
+              key: ValueKey('$_filter|$_query'),
+              count: visible.length,
+              builder: (i) => _LeadRow(
+                lead: visible[i],
+                members: members,
+                currency: business.currency,
+                now: now,
+              ),
+            ),
+        ],
       ),
     );
   }
@@ -154,13 +123,11 @@ class _LeadRow extends StatelessWidget {
     required this.members,
     required this.currency,
     required this.now,
-    required this.last,
   });
   final Lead lead;
   final List<Member> members;
   final String currency;
   final DateTime now;
-  final bool last;
 
   @override
   Widget build(BuildContext context) {
@@ -169,13 +136,13 @@ class _LeadRow extends StatelessWidget {
     final late = due && lead.followUp!.isBefore(today);
     final owner = members.where((m) => m.id == lead.ownerId).map((m) => m.firstName).firstOrNull;
     return RuledRow(
+      leading: rowAvatar(context, lead.name),
       title: lead.displayName,
       subtitle: [lead.stage.label, lead.source.label, ?owner].join(' · '),
       trailing: lead.value > 0 ? Text(money(lead.value, currency), style: Type.figure) : null,
       trailingNote: due ? 'Follow-up ${relativeDay(lead.followUp!, now).toLowerCase()}' : null,
       noteColor: late ? Palette.clay : null,
       onTap: () => context.push('/leads/${lead.id}'),
-      last: last,
     );
   }
 }

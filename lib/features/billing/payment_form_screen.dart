@@ -92,68 +92,61 @@ class _PaymentFormScreenState extends ConsumerState<PaymentFormScreen> {
 
     return Scaffold(
       appBar: AppBar(title: const Text('Record payment')),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(Gap.lg, Gap.sm, Gap.lg, Gap.xl),
-          child: Frame(
-            child: Form(
-              key: _form,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(
-                    '${view.invoice.number} · ${money(view.balance, currency)} still due',
-                    style: Type.small.copyWith(fontSize: 15),
-                  ),
-                  const SizedBox(height: Gap.md),
-                  TextFormField(
-                    controller: _amount,
-                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                    decoration: InputDecoration(labelText: 'Amount received ($currency)'),
-                    validator: (v) {
-                      final n = double.tryParse((v ?? '').replaceAll(',', '').trim());
-                      if (n == null || n <= 0) return 'Enter the amount received.';
-                      if (n > view.balance + 0.005) {
-                        return 'That is more than the ${money(view.balance, currency)} still due.';
-                      }
-                      return null;
-                    },
-                  ),
-                  const SizedBox(height: Gap.md),
-                  DateField(
-                    label: 'Received on',
-                    value: _date,
-                    clearable: false,
-                    lastDate: ref.read(nowProvider),
-                    onChanged: (d) => setState(() => _date = d!),
-                  ),
-                  const SizedBox(height: Gap.md),
-                  DropdownButtonFormField<PaymentMethod>(
-                    isExpanded: true,
-                    initialValue: _method,
-                    decoration: const InputDecoration(labelText: 'Paid by'),
-                    items: [
-                      for (final m in PaymentMethod.values)
-                        DropdownMenuItem(value: m, child: Text(m.label)),
-                    ],
-                    onChanged: (v) => setState(() => _method = v!),
-                  ),
-                  const SizedBox(height: Gap.md),
-                  TextFormField(
-                    controller: _note,
-                    textCapitalization: TextCapitalization.sentences,
-                    decoration: const InputDecoration(
-                      labelText: 'Note (optional), such as a reference number',
-                    ),
-                  ),
-                  const SizedBox(height: Gap.lg),
-                  FilledButton(
-                    onPressed: () => _save(view.balance),
-                    child: const Text('Save payment'),
-                  ),
-                ],
+      body: PageScroll(
+        top: Gap.sm,
+        child: Form(
+          key: _form,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                '${view.invoice.number} · ${money(view.balance, currency)} still due',
+                style: Type.small.copyWith(fontSize: 15),
               ),
-            ),
+              const SizedBox(height: Gap.md),
+              TextFormField(
+                controller: _amount,
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                decoration: InputDecoration(labelText: 'Amount received ($currency)'),
+                validator: (v) {
+                  final n = double.tryParse((v ?? '').replaceAll(',', '').trim());
+                  if (n == null || n <= 0) return 'Enter the amount received.';
+                  if (n > view.balance + 0.005) {
+                    return 'That is more than the ${money(view.balance, currency)} still due.';
+                  }
+                  return null;
+                },
+              ),
+              const SizedBox(height: Gap.md),
+              DateField(
+                label: 'Received on',
+                value: _date,
+                clearable: false,
+                lastDate: ref.read(nowProvider),
+                onChanged: (d) => setState(() => _date = d!),
+              ),
+              const SizedBox(height: Gap.md),
+              DropdownButtonFormField<PaymentMethod>(
+                isExpanded: true,
+                initialValue: _method,
+                decoration: const InputDecoration(labelText: 'Paid by'),
+                items: [
+                  for (final m in PaymentMethod.values)
+                    DropdownMenuItem(value: m, child: Text(m.label)),
+                ],
+                onChanged: (v) => setState(() => _method = v!),
+              ),
+              const SizedBox(height: Gap.md),
+              TextFormField(
+                controller: _note,
+                textCapitalization: TextCapitalization.sentences,
+                decoration: const InputDecoration(
+                  labelText: 'Note (optional), such as a reference number',
+                ),
+              ),
+              const SizedBox(height: Gap.lg),
+              FilledButton(onPressed: () => _save(view.balance), child: const Text('Save payment')),
+            ],
           ),
         ),
       ),

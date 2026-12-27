@@ -20,28 +20,60 @@ class AuthLayout extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: back == null ? null : AppBar(leading: BackButton(onPressed: back)),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: Gap.lg, vertical: Gap.lg),
-          child: Frame(
-            maxWidth: 420,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (back == null) const SizedBox(height: Gap.lg),
-                const Wordmark(),
-                const SizedBox(height: Gap.xl),
-                Text(title, style: Type.display),
-                if (subtitle != null) ...[
-                  const SizedBox(height: Gap.sm),
-                  Text(subtitle!, style: Type.small.copyWith(fontSize: 15)),
-                ],
-                const SizedBox(height: Gap.lg),
-                ...children,
-              ],
+      body: SingleChildScrollView(
+        child: Column(
+          children: [
+            Container(
+              width: double.infinity,
+              decoration: const BoxDecoration(
+                color: Palette.lime,
+                borderRadius: BorderRadius.vertical(bottom: Radius.circular(32)),
+              ),
+              padding: EdgeInsets.fromLTRB(
+                Gap.lg,
+                MediaQuery.paddingOf(context).top + Gap.md,
+                Gap.lg,
+                28,
+              ),
+              child: Frame(
+                maxWidth: 420,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    SizedBox(
+                      height: 48,
+                      child: Row(
+                        children: [
+                          if (back != null)
+                            Transform.translate(
+                              offset: const Offset(-12, 0),
+                              child: BackButton(onPressed: back),
+                            ),
+                          const Wordmark(),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: Gap.lg),
+                    Text(title, style: Type.display),
+                    if (subtitle != null) ...[
+                      const SizedBox(height: Gap.xs),
+                      Text(subtitle!, style: Type.body),
+                    ],
+                  ],
+                ),
+              ),
             ),
-          ),
+            SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.all(Gap.lg),
+                child: Frame(
+                  maxWidth: 420,
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: children),
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );

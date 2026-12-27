@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../data/collections.dart';
 import '../data/session.dart';
 import '../features/team/team_screen.dart';
 import '../features/team/member_form_screen.dart';
@@ -34,6 +37,7 @@ import '../features/leads/leads_screen.dart';
 import '../features/onboarding/onboarding_screen.dart';
 import '../features/reports/reports_screen.dart';
 import '../features/shell/app_shell.dart';
+import '../features/shell/not_found_screen.dart';
 import '../features/shell/pages.dart';
 import '../features/work/project_detail_screen.dart';
 import '../features/work/project_form_screen.dart';
@@ -84,11 +88,39 @@ final routerProvider = Provider<GoRouter>((ref) {
   ref.listen(lockedProvider, (_, locked) => changes.value = (changes.value.$1, locked));
   ref.onDispose(changes.dispose);
 
+  // On the web the address follows every page, so it can be refreshed, bookmarked and shared.
+  // Every pushed page has its own route here, so each address can be opened directly.
+  GoRouter.optionURLReflectsImperativeAPIs = true;
+
+  // The page asked for at launch, kept while the saved login is checked.
+  String? wanted;
+
+  Future<String?> openWanted(String target) async {
+    final loaded = await workspaceLoaded(ref);
+    wanted = null;
+    return loaded ? target : '/';
+  }
+
+  FutureOr<String?> redirect(BuildContext context, GoRouterState state) {
+    final (stage, locked) = changes.value;
+    final path = state.uri.path;
+    if (stage == Stage.loading) {
+      final known = state.fullPath?.isNotEmpty ?? false;
+      if (known && path != '/' && path != '/loading') wanted = state.uri.toString();
+    } else if (stage != Stage.ready) {
+      wanted = null;
+    } else if (wanted case final target? when path == '/loading') {
+      return openWanted(target);
+    }
+    return _guard(stage, locked, path);
+  }
+
   Page<void> page(Widget child) => NoTransitionPage(child: child);
 
   return GoRouter(
     refreshListenable: changes,
-    redirect: (context, state) => _guard(changes.value.$1, changes.value.$2, state.uri.path),
+    errorBuilder: (_, _) => const NotFoundScreen(),
+    redirect: redirect,
     routes: [
       GoRoute(path: '/loading', builder: (_, _) => const LoadingScreen()),
       GoRoute(path: '/login', builder: (_, _) => const LoginScreen()),

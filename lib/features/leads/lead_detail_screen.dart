@@ -111,54 +111,53 @@ class _LeadDetailScreenState extends ConsumerState<LeadDetailScreen> {
           const SizedBox(width: Gap.sm),
         ],
       ),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(Gap.lg, 0, Gap.lg, Gap.xl),
-          child: Frame(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+      body: PageScroll(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(lead.name, style: Type.title),
+            if (lead.company.isNotEmpty)
+              Text(lead.company, style: Type.small.copyWith(fontSize: 15)),
+            const SizedBox(height: Gap.sm),
+            Wrap(
+              spacing: Gap.sm,
+              runSpacing: Gap.xs,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                Text(lead.name, style: Type.title),
-                if (lead.company.isNotEmpty)
-                  Text(lead.company, style: Type.small.copyWith(fontSize: 15)),
-                const SizedBox(height: Gap.sm),
-                Wrap(
-                  spacing: Gap.sm,
-                  runSpacing: Gap.xs,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    StatusLabel(lead.stage.label, color: leadStageColor(lead.stage)),
-                    Text(lead.source.label, style: Type.small),
-                    if (lead.archived) const StatusLabel('Archived'),
-                  ],
+                StatusLabel(lead.stage.label, color: leadStageColor(lead.stage)),
+                Text(lead.source.label, style: Type.small),
+                if (lead.archived) const StatusLabel('Archived'),
+              ],
+            ),
+            const SizedBox(height: Gap.md),
+            Row(
+              children: [
+                Expanded(
+                  child: Figure(
+                    lead.value > 0 ? money(lead.value, business.currency) : 'Not set',
+                    'Estimated value',
+                  ),
                 ),
-                const SizedBox(height: Gap.md),
-                Row(
-                  children: [
-                    Expanded(
-                      child: Figure(
-                        lead.value > 0 ? money(lead.value, business.currency) : 'Not set',
-                        'Estimated value',
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Figure(
-                        lead.followUp == null ? 'None' : relativeDay(lead.followUp!, now),
-                        late ? 'Follow-up overdue' : 'Follow-up',
-                      ),
-                    ),
-                  ],
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Figure(
+                    lead.followUp == null ? 'None' : relativeDay(lead.followUp!, now),
+                    late ? 'Follow-up overdue' : 'Follow-up',
+                  ),
                 ),
-                const SizedBox(height: Gap.sm),
-                ContactButtons(phone: lead.phone, email: lead.email),
-                const SectionHeader('Stage'),
-                FilterChips<LeadStage>(
-                  options: [for (final s in LeadStage.values) (s, s.label)],
-                  selected: lead.stage,
-                  onSelected: (s) => notifier.moveTo(lead.id, s, me.id),
-                ),
-                const SectionHeader('Details'),
+              ],
+            ),
+            const SizedBox(height: Gap.sm),
+            ContactButtons(phone: lead.phone, email: lead.email),
+            const SectionHeader('Stage'),
+            FilterChips<LeadStage>(
+              options: [for (final s in LeadStage.values) (s, s.label)],
+              selected: lead.stage,
+              onSelected: (s) => notifier.moveTo(lead.id, s, me.id),
+            ),
+            const SectionHeader('Details'),
+            FactCard(
+              children: [
                 FactRow(
                   'Owner',
                   DropdownButton<String>(
@@ -205,79 +204,76 @@ class _LeadDetailScreenState extends ConsumerState<LeadDetailScreen> {
                   Text(shortDate(lead.createdAt, now), style: Type.body),
                   last: true,
                 ),
-                if (lead.notes.isNotEmpty) ...[
-                  const SectionHeader('Notes'),
-                  Text(lead.notes, style: Type.body),
-                ],
-                const SectionHeader('History'),
-                TextField(
-                  controller: _note,
-                  minLines: 1,
-                  maxLines: 3,
-                  textCapitalization: TextCapitalization.sentences,
-                  decoration: InputDecoration(
-                    hintText: 'Log a call, message or meeting',
-                    suffixIcon: TextButton(onPressed: _addNote, child: const Text('Add')),
-                  ),
-                  onSubmitted: (_) => _addNote(),
-                ),
-                const SizedBox(height: Gap.sm),
-                if (lead.history.isEmpty)
-                  const Padding(
-                    padding: EdgeInsets.symmetric(vertical: Gap.md),
-                    child: Text('Nothing logged yet.', style: Type.small),
-                  )
-                else
-                  for (var i = 0; i < lead.history.length; i++)
-                    RuledRow(
-                      title: lead.history[i].text,
-                      subtitle:
-                          '${who(lead.history[i].byId)} · ${relativeDay(lead.history[i].at, now)}',
-                      last: i == lead.history.length - 1,
-                    ),
-                const SizedBox(height: Gap.lg),
-                if (lead.customerId != null)
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          'This lead is now a customer.',
-                          style: Type.small.copyWith(
-                            color: Palette.moss,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
-                      TextButton(
-                        onPressed: () => context.push('/customers/${lead.customerId}'),
-                        child: const Text('View customer'),
-                      ),
-                    ],
-                  )
-                else if (!lead.archived && lead.stage != LeadStage.lost)
-                  SizedBox(
-                    width: double.infinity,
-                    child: FilledButton(
-                      onPressed: () => _convert(lead),
-                      child: const Text('Convert to customer'),
-                    ),
-                  ),
-                const SizedBox(height: Gap.sm),
-                SizedBox(
-                  width: double.infinity,
-                  child: OutlinedButton(
-                    onPressed: () {
-                      notifier.update(lead.copyWith(archived: !lead.archived));
-                      if (!lead.archived) {
-                        context.pop();
-                      }
-                    },
-                    child: Text(lead.archived ? 'Restore lead' : 'Archive lead'),
-                  ),
-                ),
               ],
             ),
-          ),
+            if (lead.notes.isNotEmpty) ...[
+              const SectionHeader('Notes'),
+              Text(lead.notes, style: Type.body),
+            ],
+            const SectionHeader('History'),
+            TextField(
+              controller: _note,
+              minLines: 1,
+              maxLines: 3,
+              textCapitalization: TextCapitalization.sentences,
+              decoration: InputDecoration(
+                hintText: 'Log a call, message or meeting',
+                suffixIcon: TextButton(onPressed: _addNote, child: const Text('Add')),
+              ),
+              onSubmitted: (_) => _addNote(),
+            ),
+            const SizedBox(height: Gap.sm),
+            if (lead.history.isEmpty)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: Gap.md),
+                child: Text('Nothing logged yet.', style: Type.small),
+              )
+            else
+              for (var i = 0; i < lead.history.length; i++)
+                RuledRow(
+                  title: lead.history[i].text,
+                  subtitle:
+                      '${who(lead.history[i].byId)} · ${relativeDay(lead.history[i].at, now)}',
+                  last: i == lead.history.length - 1,
+                ),
+            const SizedBox(height: Gap.lg),
+            if (lead.customerId != null)
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'This lead is now a customer.',
+                      style: Type.small.copyWith(color: Palette.moss, fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: () => context.push('/customers/${lead.customerId}'),
+                    child: const Text('View customer'),
+                  ),
+                ],
+              )
+            else if (!lead.archived && lead.stage != LeadStage.lost)
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton(
+                  onPressed: () => _convert(lead),
+                  child: const Text('Convert to customer'),
+                ),
+              ),
+            const SizedBox(height: Gap.sm),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton(
+                onPressed: () {
+                  notifier.update(lead.copyWith(archived: !lead.archived));
+                  if (!lead.archived) {
+                    context.pop();
+                  }
+                },
+                child: Text(lead.archived ? 'Restore lead' : 'Archive lead'),
+              ),
+            ),
+          ],
         ),
       ),
     );

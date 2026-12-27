@@ -135,89 +135,83 @@ class _MemberFormScreenState extends ConsumerState<MemberFormScreen> {
 
     return Scaffold(
       appBar: AppBar(title: Text(editing ? existing.name : 'Add person')),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(Gap.lg, Gap.sm, Gap.lg, Gap.xl),
-          child: Frame(
-            child: Form(
-              key: _form,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  TextFormField(
-                    controller: _name,
-                    textCapitalization: TextCapitalization.words,
-                    decoration: const InputDecoration(labelText: 'Full name'),
-                    validator: (v) => requiredField(v, 'Enter their name.'),
-                  ),
-                  const SizedBox(height: Gap.md),
-                  TextFormField(
-                    controller: _email,
-                    keyboardType: TextInputType.emailAddress,
-                    readOnly: editing,
-                    decoration: InputDecoration(
-                      labelText: 'Email',
-                      helperText: editing ? 'The email is their sign-in and cannot change.' : null,
-                    ),
-                    validator: (v) {
-                      final bad = emailField(v);
-                      if (bad != null) return bad;
-                      final taken = ref
-                          .read(membersProvider)
-                          .any(
-                            (m) =>
-                                m.id != existing?.id &&
-                                m.email.toLowerCase() == v!.trim().toLowerCase(),
-                          );
-                      return taken ? 'Someone with this email is already on the team.' : null;
-                    },
-                  ),
-                  const SizedBox(height: Gap.md),
-                  TextFormField(
-                    controller: _phone,
-                    keyboardType: TextInputType.phone,
-                    decoration: const InputDecoration(labelText: 'Phone (optional)'),
-                  ),
-                  const SizedBox(height: Gap.md),
-                  DropdownButtonFormField<Role>(
-                    isExpanded: true,
-                    initialValue: _role,
-                    decoration: InputDecoration(
-                      labelText: 'Role',
-                      helperText: roleLocked
-                          ? (isMe
-                                ? 'You cannot change your own role.'
-                                : 'The owner role cannot be changed.')
-                          : roleSummary[_role],
-                      helperMaxLines: 3,
-                    ),
-                    items: [
-                      for (final r in roles) DropdownMenuItem(value: r, child: Text(r.label)),
-                    ],
-                    onChanged: roleLocked ? null : (v) => setState(() => _role = v!),
-                  ),
-                  const SizedBox(height: Gap.lg),
-                  FilledButton(
-                    onPressed: _saving ? null : _save,
-                    child: Text(_saving ? 'Adding…' : (editing ? 'Save changes' : 'Add person')),
-                  ),
-                  if (!editing) ...[
-                    const SizedBox(height: Gap.sm),
-                    Text(
-                      'They get an email invitation to join and choose their own password.',
-                      style: Type.micro,
-                    ),
-                  ],
-                  if (editing && !isOwner && !isMe) ...[
-                    const SizedBox(height: Gap.md),
-                    OutlinedButton(
-                      onPressed: () => _toggleActive(existing),
-                      child: Text(existing.active ? 'Deactivate' : 'Reactivate'),
-                    ),
-                  ],
-                ],
+      body: PageScroll(
+        top: Gap.sm,
+        child: Form(
+          key: _form,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              TextFormField(
+                controller: _name,
+                textCapitalization: TextCapitalization.words,
+                decoration: const InputDecoration(labelText: 'Full name'),
+                validator: (v) => requiredField(v, 'Enter their name.'),
               ),
-            ),
+              const SizedBox(height: Gap.md),
+              TextFormField(
+                controller: _email,
+                keyboardType: TextInputType.emailAddress,
+                readOnly: editing,
+                decoration: InputDecoration(
+                  labelText: 'Email',
+                  helperText: editing ? 'The email is their sign-in and cannot change.' : null,
+                ),
+                validator: (v) {
+                  final bad = emailField(v);
+                  if (bad != null) return bad;
+                  final taken = ref
+                      .read(membersProvider)
+                      .any(
+                        (m) =>
+                            m.id != existing?.id &&
+                            m.email.toLowerCase() == v!.trim().toLowerCase(),
+                      );
+                  return taken ? 'Someone with this email is already on the team.' : null;
+                },
+              ),
+              const SizedBox(height: Gap.md),
+              TextFormField(
+                controller: _phone,
+                keyboardType: TextInputType.phone,
+                decoration: const InputDecoration(labelText: 'Phone (optional)'),
+              ),
+              const SizedBox(height: Gap.md),
+              DropdownButtonFormField<Role>(
+                isExpanded: true,
+                initialValue: _role,
+                decoration: InputDecoration(
+                  labelText: 'Role',
+                  helperText: roleLocked
+                      ? (isMe
+                            ? 'You cannot change your own role.'
+                            : 'The owner role cannot be changed.')
+                      : roleSummary[_role],
+                  helperMaxLines: 3,
+                ),
+                items: [for (final r in roles) DropdownMenuItem(value: r, child: Text(r.label))],
+                onChanged: roleLocked ? null : (v) => setState(() => _role = v!),
+              ),
+              const SizedBox(height: Gap.lg),
+              FilledButton(
+                onPressed: _saving ? null : _save,
+                child: Text(_saving ? 'Adding…' : (editing ? 'Save changes' : 'Add person')),
+              ),
+              if (!editing) ...[
+                const SizedBox(height: Gap.sm),
+                Text(
+                  'They get an email invitation to join and choose their own password.',
+                  style: Type.micro,
+                ),
+              ],
+              if (editing && !isOwner && !isMe) ...[
+                const SizedBox(height: Gap.md),
+                OutlinedButton(
+                  onPressed: () => _toggleActive(existing),
+                  child: Text(existing.active ? 'Deactivate' : 'Reactivate'),
+                ),
+              ],
+            ],
           ),
         ),
       ),

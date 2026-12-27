@@ -23,14 +23,9 @@ class SubscriptionScreen extends ConsumerWidget {
       appBar: AppBar(
         title: const Text('Subscription'),
         // A closed workspace has nowhere to go back to except the lock screen.
-        leading: locked ? BackButton(onPressed: () => context.go('/locked')) : null,
+        leading: locked ? BackButton(onPressed: () => context.go('/locked')) : backOrHome(context),
       ),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(Gap.lg, Gap.sm, Gap.lg, Gap.xl),
-          child: Frame(child: body),
-        ),
-      ),
+      body: PageScroll(top: Gap.sm, child: body),
     );
 
     if (!me.role.canManageSubscription) {

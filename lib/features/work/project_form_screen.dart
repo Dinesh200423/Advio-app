@@ -87,136 +87,128 @@ class _ProjectFormScreenState extends ConsumerState<ProjectFormScreen> {
 
     return Scaffold(
       appBar: AppBar(title: Text(editing ? 'Edit project' : 'New project')),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(Gap.lg, Gap.sm, Gap.lg, Gap.xl),
-          child: Frame(
-            child: Form(
-              key: _form,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  TextFormField(
-                    controller: _name,
-                    textCapitalization: TextCapitalization.words,
-                    decoration: const InputDecoration(labelText: 'Project name'),
-                    validator: (v) => requiredField(v, 'Give the project a name.'),
-                  ),
-                  const SizedBox(height: Gap.md),
-                  DropdownButtonFormField<String>(
-                    isExpanded: true,
-                    initialValue: customers.any((c) => c.id == _customerId) ? _customerId : null,
-                    decoration: const InputDecoration(labelText: 'Customer'),
-                    hint: const Text('Choose a customer'),
-                    items: [
-                      for (final c in customers)
-                        DropdownMenuItem(value: c.id, child: Text(c.displayName)),
-                    ],
-                    validator: (v) => v == null ? 'Choose the customer this project is for.' : null,
-                    onChanged: (v) => setState(() {
-                      _customerId = v;
-                      _quotationId = null;
-                    }),
-                  ),
-                  if (customers.isEmpty)
-                    Padding(
-                      padding: const EdgeInsets.only(top: Gap.xs),
-                      child: Row(
-                        children: [
-                          const Expanded(
-                            child: Text('You have no customers yet.', style: Type.small),
-                          ),
-                          TextButton(
-                            onPressed: () => context.push('/customers/new'),
-                            child: const Text('Add a customer'),
-                          ),
-                        ],
-                      ),
-                    ),
-                  const SizedBox(height: Gap.md),
-                  DropdownButtonFormField<ProjectStatus>(
-                    isExpanded: true,
-                    initialValue: _status,
-                    decoration: const InputDecoration(labelText: 'Status'),
-                    items: [
-                      for (final s in ProjectStatus.values)
-                        DropdownMenuItem(value: s, child: Text(s.label)),
-                    ],
-                    onChanged: (v) => setState(() => _status = v!),
-                  ),
-                  const SizedBox(height: Gap.md),
-                  DropdownButtonFormField<String>(
-                    isExpanded: true,
-                    initialValue: members.any((m) => m.id == _ownerId) ? _ownerId : null,
-                    decoration: const InputDecoration(labelText: 'Owner'),
-                    items: [
-                      for (final m in members) DropdownMenuItem(value: m.id, child: Text(m.name)),
-                    ],
-                    onChanged: (v) => setState(() => _ownerId = v),
-                  ),
-                  const SizedBox(height: Gap.md),
-                  Row(
+      body: PageScroll(
+        top: Gap.sm,
+        child: Form(
+          key: _form,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              TextFormField(
+                controller: _name,
+                textCapitalization: TextCapitalization.words,
+                decoration: const InputDecoration(labelText: 'Project name'),
+                validator: (v) => requiredField(v, 'Give the project a name.'),
+              ),
+              const SizedBox(height: Gap.md),
+              DropdownButtonFormField<String>(
+                isExpanded: true,
+                initialValue: customers.any((c) => c.id == _customerId) ? _customerId : null,
+                decoration: const InputDecoration(labelText: 'Customer'),
+                hint: const Text('Choose a customer'),
+                items: [
+                  for (final c in customers)
+                    DropdownMenuItem(value: c.id, child: Text(c.displayName)),
+                ],
+                validator: (v) => v == null ? 'Choose the customer this project is for.' : null,
+                onChanged: (v) => setState(() {
+                  _customerId = v;
+                  _quotationId = null;
+                }),
+              ),
+              if (customers.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: Gap.xs),
+                  child: Row(
                     children: [
-                      Expanded(
-                        child: DateField(
-                          label: 'Starts',
-                          value: _start,
-                          onChanged: (d) => setState(() => _start = d),
-                        ),
-                      ),
-                      const SizedBox(width: Gap.sm),
-                      Expanded(
-                        child: DateField(
-                          label: 'Ends',
-                          value: _end,
-                          onChanged: (d) => setState(() => _end = d),
-                        ),
+                      const Expanded(child: Text('You have no customers yet.', style: Type.small)),
+                      TextButton(
+                        onPressed: () => context.push('/customers/new'),
+                        child: const Text('Add a customer'),
                       ),
                     ],
                   ),
-                  if (_dateError != null)
-                    Padding(
-                      padding: const EdgeInsets.only(top: Gap.xs),
-                      child: Text(_dateError!, style: Type.micro.copyWith(color: Palette.clay)),
-                    ),
-                  if (quotations.isNotEmpty) ...[
-                    const SizedBox(height: Gap.md),
-                    DropdownButtonFormField<String?>(
-                      isExpanded: true,
-                      initialValue: quotations.any((q) => q.id == _quotationId)
-                          ? _quotationId
-                          : null,
-                      decoration: const InputDecoration(labelText: 'Accepted quotation (optional)'),
-                      items: [
-                        const DropdownMenuItem(value: null, child: Text('None')),
-                        for (final q in quotations)
-                          DropdownMenuItem(
-                            value: q.id,
-                            child: Text('${q.number} · ${shortDate(q.date, now)}'),
-                          ),
-                      ],
-                      onChanged: (v) => setState(() => _quotationId = v),
-                    ),
-                  ],
-                  const SizedBox(height: Gap.md),
-                  TextFormField(
-                    controller: _description,
-                    minLines: 3,
-                    maxLines: 6,
-                    textCapitalization: TextCapitalization.sentences,
-                    decoration: const InputDecoration(
-                      labelText: 'Description (optional)',
-                      alignLabelWithHint: true,
+                ),
+              const SizedBox(height: Gap.md),
+              DropdownButtonFormField<ProjectStatus>(
+                isExpanded: true,
+                initialValue: _status,
+                decoration: const InputDecoration(labelText: 'Status'),
+                items: [
+                  for (final s in ProjectStatus.values)
+                    DropdownMenuItem(value: s, child: Text(s.label)),
+                ],
+                onChanged: (v) => setState(() => _status = v!),
+              ),
+              const SizedBox(height: Gap.md),
+              DropdownButtonFormField<String>(
+                isExpanded: true,
+                initialValue: members.any((m) => m.id == _ownerId) ? _ownerId : null,
+                decoration: const InputDecoration(labelText: 'Owner'),
+                items: [
+                  for (final m in members) DropdownMenuItem(value: m.id, child: Text(m.name)),
+                ],
+                onChanged: (v) => setState(() => _ownerId = v),
+              ),
+              const SizedBox(height: Gap.md),
+              Row(
+                children: [
+                  Expanded(
+                    child: DateField(
+                      label: 'Starts',
+                      value: _start,
+                      onChanged: (d) => setState(() => _start = d),
                     ),
                   ),
-                  const SizedBox(height: Gap.lg),
-                  FilledButton(
-                    onPressed: _save,
-                    child: Text(editing ? 'Save changes' : 'Save project'),
+                  const SizedBox(width: Gap.sm),
+                  Expanded(
+                    child: DateField(
+                      label: 'Ends',
+                      value: _end,
+                      onChanged: (d) => setState(() => _end = d),
+                    ),
                   ),
                 ],
               ),
-            ),
+              if (_dateError != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: Gap.xs),
+                  child: Text(_dateError!, style: Type.micro.copyWith(color: Palette.clay)),
+                ),
+              if (quotations.isNotEmpty) ...[
+                const SizedBox(height: Gap.md),
+                DropdownButtonFormField<String?>(
+                  isExpanded: true,
+                  initialValue: quotations.any((q) => q.id == _quotationId) ? _quotationId : null,
+                  decoration: const InputDecoration(labelText: 'Accepted quotation (optional)'),
+                  items: [
+                    const DropdownMenuItem(value: null, child: Text('None')),
+                    for (final q in quotations)
+                      DropdownMenuItem(
+                        value: q.id,
+                        child: Text('${q.number} · ${shortDate(q.date, now)}'),
+                      ),
+                  ],
+                  onChanged: (v) => setState(() => _quotationId = v),
+                ),
+              ],
+              const SizedBox(height: Gap.md),
+              TextFormField(
+                controller: _description,
+                minLines: 3,
+                maxLines: 6,
+                textCapitalization: TextCapitalization.sentences,
+                decoration: const InputDecoration(
+                  labelText: 'Description (optional)',
+                  alignLabelWithHint: true,
+                ),
+              ),
+              const SizedBox(height: Gap.lg),
+              FilledButton(
+                onPressed: _save,
+                child: Text(editing ? 'Save changes' : 'Save project'),
+              ),
+            ],
           ),
         ),
       ),

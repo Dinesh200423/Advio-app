@@ -29,39 +29,19 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return SafeArea(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(Gap.lg, Gap.md, Gap.lg, Gap.xl),
-        child: Frame(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const SizedBox(height: Gap.sm),
-              Row(
-                children: [
-                  const Expanded(child: Text('Work', style: Type.title)),
-                  FilledButton(
-                    style: FilledButton.styleFrom(
-                      minimumSize: const Size(0, 40),
-                      padding: const EdgeInsets.symmetric(horizontal: 18),
-                    ),
-                    onPressed: () =>
-                        context.push(_projects ? '/work/projects/new' : '/work/tasks/new'),
-                    child: Text(_projects ? 'Add project' : 'Add task'),
-                  ),
-                ],
-              ),
-              const SizedBox(height: Gap.md),
-              FilterChips<bool>(
-                options: const [(false, 'Tasks'), (true, 'Projects')],
-                selected: _projects,
-                onSelected: (v) => setState(() => _projects = v),
-              ),
-              const SizedBox(height: Gap.md),
-              if (_projects) ..._projectList(context) else ..._taskList(context),
-            ],
+    return PageScroll(
+      top: Gap.md,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SegmentSwitch<bool>(
+            options: const [(false, 'Tasks'), (true, 'Projects')],
+            selected: _projects,
+            onSelected: (v) => setState(() => _projects = v),
           ),
-        ),
+          const SizedBox(height: Gap.lg),
+          if (_projects) ..._projectList(context) else ..._taskList(context),
+        ],
       ),
     );
   }
@@ -78,7 +58,18 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
     final visible = scoped.where((t) => inView(t, _view, now)).toList()..sort(compareTasks);
     final overdue = scoped.where((t) => inView(t, TaskView.overdue, now)).length;
 
+    final open = scoped.where((t) => t.status != TaskStatus.completed).length;
     return [
+      PageSummary(
+        figure: all.isEmpty ? null : '$open',
+        label: all.isEmpty
+            ? 'What needs doing, by whom and by when.'
+            : 'open ${open == 1 ? 'task' : 'tasks'}',
+        warning: overdue > 0 ? '$overdue overdue' : null,
+        action: 'Add task',
+        onAction: () => context.push('/work/tasks/new'),
+      ),
+      const SizedBox(height: Gap.md),
       FilterChips<TaskView>(
         options: [for (final v in TaskView.values) (v, v.label)],
         selected: _view,
@@ -86,22 +77,11 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
         onSelected: (v) => setState(() => _view = v),
       ),
       const SizedBox(height: Gap.sm),
-      // A wrap, so large text puts the button on its own line instead of overflowing.
-      SizedBox(
-        width: double.infinity,
-        child: Wrap(
-          alignment: WrapAlignment.spaceBetween,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            Text(
-              overdue > 0 ? '${plural(overdue, 'task')} overdue' : 'Nothing overdue',
-              style: Type.small.copyWith(color: overdue > 0 ? Palette.clay : Palette.graphite),
-            ),
-            TextButton(
-              onPressed: () => setState(() => _mine = !_mine),
-              child: Text(_mine ? 'Showing my tasks' : 'Show only mine'),
-            ),
-          ],
+      Align(
+        alignment: Alignment.centerRight,
+        child: TextButton(
+          onPressed: () => setState(() => _mine = !_mine),
+          child: Text(_mine ? 'Showing my tasks' : 'Show only mine'),
         ),
       ),
       if (visible.isEmpty)
@@ -115,16 +95,18 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
               )
             : EmptyNote(title: 'Nothing here', body: _emptyText(_view))
       else
-        for (var i = 0; i < visible.length; i++)
-          _TaskRow(
+        RowList(
+          key: ValueKey('$_view|$_mine'),
+          count: visible.length,
+          builder: (i) => _TaskRow(
             task: visible[i],
             who: members.firstName(visible[i].assigneeId),
             context:
                 customers.nameOf(visible[i].customerId) ??
                 projects.byId(visible[i].projectId)?.name,
             now: now,
-            last: i == visible.length - 1,
           ),
+        ),
     ];
   }
 
@@ -134,7 +116,17 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
     final members = ref.watch(membersProvider);
     final visible = all.where((p) => _status == null || p.status == _status).toList();
 
+    final active = all.where((p) => p.status == ProjectStatus.active).length;
     return [
+      PageSummary(
+        figure: all.isEmpty ? null : '$active',
+        label: all.isEmpty
+            ? 'Milestones and tasks for each piece of work.'
+            : 'active ${active == 1 ? 'project' : 'projects'}',
+        action: 'Add project',
+        onAction: () => context.push('/work/projects/new'),
+      ),
+      const SizedBox(height: Gap.md),
       FilterChips<ProjectStatus?>(
         options: [for (final s in ProjectStatus.values) (s, s.label), (null, 'All')],
         selected: _status,
@@ -152,13 +144,15 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
               )
             : const EmptyNote(title: 'No projects here', body: 'Try another status.')
       else
-        for (var i = 0; i < visible.length; i++)
-          _ProjectRow(
+        RowList(
+          key: ValueKey(_status),
+          count: visible.length,
+          builder: (i) => _ProjectRow(
             project: visible[i],
             customer: customers.nameOf(visible[i].customerId),
             owner: members.firstName(visible[i].ownerId),
-            last: i == visible.length - 1,
           ),
+        ),
     ];
   }
 }
@@ -172,18 +166,11 @@ String _emptyText(TaskView v) => switch (v) {
 };
 
 class _TaskRow extends ConsumerWidget {
-  const _TaskRow({
-    required this.task,
-    required this.who,
-    required this.context,
-    required this.now,
-    required this.last,
-  });
+  const _TaskRow({required this.task, required this.who, required this.context, required this.now});
   final Task task;
   final String? who;
   final String? context;
   final DateTime now;
-  final bool last;
 
   @override
   Widget build(BuildContext buildContext, WidgetRef ref) {
@@ -206,7 +193,6 @@ class _TaskRow extends ConsumerWidget {
       trailingNote: task.due == null ? null : relativeDay(task.due!, now),
       noteColor: late ? Palette.clay : null,
       onTap: () => buildContext.push('/work/tasks/${task.id}'),
-      last: last,
     );
   }
 }
@@ -216,16 +202,10 @@ extension on String {
 }
 
 class _ProjectRow extends StatelessWidget {
-  const _ProjectRow({
-    required this.project,
-    required this.customer,
-    required this.owner,
-    required this.last,
-  });
+  const _ProjectRow({required this.project, required this.customer, required this.owner});
   final Project project;
   final String? customer;
   final String? owner;
-  final bool last;
 
   @override
   Widget build(BuildContext context) {
@@ -236,7 +216,6 @@ class _ProjectRow extends StatelessWidget {
       trailing: StatusLabel(project.status.label, color: projectStatusColor(project.status)),
       trailingNote: progress == null ? null : '${progress.done} of ${progress.total} milestones',
       onTap: () => context.push('/work/projects/${project.id}'),
-      last: last,
     );
   }
 }

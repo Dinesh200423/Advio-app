@@ -85,6 +85,15 @@ void main() {
     });
   });
 
+  test('the place of supply hint says what this bill will show', () {
+    String hint(String mine, String theirs) =>
+        placeOfSupplyHint(businessState: mine, placeOfSupply: theirs);
+    expect(hint('33', '33'), contains('CGST and SGST'));
+    expect(hint('33', '27'), contains('IGST'));
+    expect(hint('33', ''), contains('Where the customer is'));
+    expect(hint('', '27'), contains('Business settings'));
+  });
+
   group('states and codes', () {
     test('a GSTIN tells us the state', () {
       expect(stateFromGstin('33ABCDE1234F1Z5'), '33');

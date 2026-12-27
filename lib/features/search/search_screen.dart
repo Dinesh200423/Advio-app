@@ -67,8 +67,14 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
         ),
       ),
       body: SafeArea(
+        bottom: false,
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(Gap.lg, Gap.sm, Gap.lg, Gap.xl),
+          padding: EdgeInsets.fromLTRB(
+            Gap.page,
+            Gap.sm,
+            Gap.page,
+            MediaQuery.paddingOf(context).bottom + Gap.lg,
+          ),
           children: [
             Frame(
               child: _query.trim().length < 2

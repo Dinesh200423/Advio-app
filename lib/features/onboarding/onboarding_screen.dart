@@ -227,7 +227,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                   StatePicker(
                     label: 'Your state',
                     value: _state,
-                    helper: 'Used to split GST into CGST + SGST or IGST on your bills.',
+                    helper: 'We use it to put the right kind of GST on your bills.',
                     onChanged: (v) => setState(() => _state = v),
                   ),
                 ],

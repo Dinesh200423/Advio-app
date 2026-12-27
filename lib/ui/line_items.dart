@@ -230,6 +230,13 @@ class _LineItemsEditorState extends State<LineItemsEditor> {
               ),
             ),
         ],
+        if (widget.gst) ...[
+          const SizedBox(height: Gap.sm),
+          const Text(
+            'HSN/SAC is the GST code for what you sell. Leave it blank if you are not sure.',
+            style: Type.micro,
+          ),
+        ],
         const SizedBox(height: Gap.sm),
         OutlinedButton(
           onPressed: () {

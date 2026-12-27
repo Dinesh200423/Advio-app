@@ -19,7 +19,7 @@ enum ImportField {
   phone('Phone'),
   email('Email'),
   address('Address'),
-  taxId('GSTIN / tax number'),
+  taxId('GST or tax number'),
   source('Source'),
   value('Value'),
   notes('Notes');

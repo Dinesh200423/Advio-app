@@ -29,7 +29,7 @@ class CatalogScreen extends ConsumerWidget {
     final role = ref.watch(currentMemberProvider).role;
     if (!role.canSeeMoney) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Item catalogue')),
+        appBar: AppBar(leading: backOrHome(context), title: const Text('Item catalogue')),
         body: const SafeArea(
           child: Frame(
             child: Padding(
@@ -55,35 +55,32 @@ class CatalogScreen extends ConsumerWidget {
     );
     return Scaffold(
       appBar: AppBar(
+        leading: backOrHome(context),
         title: const Text('Item catalogue'),
         actions: [
           TextButton(onPressed: () => context.push('/catalog/new'), child: const Text('Add item')),
         ],
       ),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(Gap.lg, Gap.sm, Gap.lg, Gap.xl),
-          child: Frame(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (all.isEmpty)
-                  EmptyNote(
-                    title: 'No items yet',
-                    body: 'Save what you sell, with its price and HSN or SAC code. Then pick it onto a bill instead of typing it again.',
-                    action: 'Add your first item',
-                    onAction: () => context.push('/catalog/new'),
-                  )
-                else ...[
-                  for (final i in active) row(i),
-                  if (archived.isNotEmpty) ...[
-                    const SectionHeader('Archived'),
-                    for (final i in archived) row(i),
-                  ],
-                ],
+      body: PageScroll(
+        top: Gap.sm,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (all.isEmpty)
+              EmptyNote(
+                title: 'No items yet',
+                body: 'Save what you sell, with its price and HSN or SAC code. Then pick it onto a bill instead of typing it again.',
+                action: 'Add your first item',
+                onAction: () => context.push('/catalog/new'),
+              )
+            else ...[
+              for (final i in active) row(i),
+              if (archived.isNotEmpty) ...[
+                const SectionHeader('Archived'),
+                for (final i in archived) row(i),
               ],
-            ),
-          ),
+            ],
+          ],
         ),
       ),
     );
@@ -173,112 +170,105 @@ class _CatalogFormScreenState extends ConsumerState<CatalogFormScreen> {
     final editing = _existing != null;
     return Scaffold(
       appBar: AppBar(title: Text(editing ? 'Edit item' : 'New item')),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(Gap.lg, Gap.sm, Gap.lg, Gap.xl),
-          child: Frame(
-            child: Form(
-              key: _form,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+      body: PageScroll(
+        top: Gap.sm,
+        child: Form(
+          key: _form,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              TextFormField(
+                controller: _name,
+                textCapitalization: TextCapitalization.sentences,
+                decoration: const InputDecoration(labelText: 'Item name'),
+                validator: (v) => requiredField(v, 'Enter a name for this item.'),
+              ),
+              const SizedBox(height: Gap.md),
+              TextFormField(
+                controller: _description,
+                maxLines: 2,
+                textCapitalization: TextCapitalization.sentences,
+                decoration: const InputDecoration(
+                  labelText: 'Description (optional)',
+                  alignLabelWithHint: true,
+                ),
+              ),
+              const SizedBox(height: Gap.md),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  TextFormField(
-                    controller: _name,
-                    textCapitalization: TextCapitalization.sentences,
-                    decoration: const InputDecoration(labelText: 'Item name'),
-                    validator: (v) => requiredField(v, 'Enter a name for this item.'),
-                  ),
-                  const SizedBox(height: Gap.md),
-                  TextFormField(
-                    controller: _description,
-                    maxLines: 2,
-                    textCapitalization: TextCapitalization.sentences,
-                    decoration: const InputDecoration(
-                      labelText: 'Description (optional)',
-                      alignLabelWithHint: true,
+                  Expanded(
+                    child: TextFormField(
+                      controller: _rate,
+                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                      decoration: InputDecoration(labelText: 'Price (${b.currency})'),
+                      validator: (v) {
+                        final n = double.tryParse((v ?? '').replaceAll(',', '').trim());
+                        return n == null || n < 0 ? 'Enter the price.' : null;
+                      },
                     ),
                   ),
-                  const SizedBox(height: Gap.md),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(
-                        child: TextFormField(
-                          controller: _rate,
-                          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                          decoration: InputDecoration(labelText: 'Price (${b.currency})'),
-                          validator: (v) {
-                            final n = double.tryParse((v ?? '').replaceAll(',', '').trim());
-                            return n == null || n < 0 ? 'Enter the price.' : null;
-                          },
-                        ),
+                  const SizedBox(width: Gap.sm),
+                  Expanded(
+                    child: TextFormField(
+                      controller: _unit,
+                      decoration: const InputDecoration(
+                        labelText: 'Per (optional)',
+                        hintText: 'hour, month',
                       ),
-                      const SizedBox(width: Gap.sm),
-                      Expanded(
-                        child: TextFormField(
-                          controller: _unit,
-                          decoration: const InputDecoration(
-                            labelText: 'Per (optional)',
-                            hintText: 'hour, month',
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  if (gst) ...[
-                    const SizedBox(height: Gap.md),
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(
-                          child: TextFormField(
-                            controller: _hsn,
-                            keyboardType: TextInputType.number,
-                            decoration: const InputDecoration(labelText: 'HSN/SAC (optional)'),
-                            validator: validateHsn,
-                          ),
-                        ),
-                        const SizedBox(width: Gap.sm),
-                        Expanded(
-                          child: TextFormField(
-                            controller: _tax,
-                            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                            decoration: InputDecoration(
-                              labelText: 'GST % (optional)',
-                              hintText: _plain(b.taxRate),
-                            ),
-                            validator: (v) {
-                              if ((v ?? '').trim().isEmpty) return null;
-                              final n = double.tryParse(v!.trim());
-                              return n == null || n < 0 || n > 100 ? 'Enter 0 to 100.' : null;
-                            },
-                          ),
-                        ),
-                      ],
                     ),
-                  ],
-                  if (editing) ...[
-                    const SizedBox(height: Gap.sm),
-                    SwitchListTile(
-                      contentPadding: EdgeInsets.zero,
-                      value: _archived,
-                      onChanged: (v) => setState(() => _archived = v),
-                      title: const Text('Archived'),
-                      subtitle: const Text('Hidden when picking items for a bill.'),
-                    ),
-                  ],
-                  const SizedBox(height: Gap.lg),
-                  FilledButton(
-                    onPressed: _save,
-                    child: Text(editing ? 'Save changes' : 'Save item'),
                   ),
-                  if (editing) ...[
-                    const SizedBox(height: Gap.md),
-                    OutlinedButton(onPressed: _delete, child: const Text('Delete item')),
-                  ],
                 ],
               ),
-            ),
+              if (gst) ...[
+                const SizedBox(height: Gap.md),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: TextFormField(
+                        controller: _hsn,
+                        keyboardType: TextInputType.number,
+                        decoration: const InputDecoration(labelText: 'HSN/SAC (optional)'),
+                        validator: validateHsn,
+                      ),
+                    ),
+                    const SizedBox(width: Gap.sm),
+                    Expanded(
+                      child: TextFormField(
+                        controller: _tax,
+                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                        decoration: InputDecoration(
+                          labelText: 'GST % (optional)',
+                          hintText: _plain(b.taxRate),
+                        ),
+                        validator: (v) {
+                          if ((v ?? '').trim().isEmpty) return null;
+                          final n = double.tryParse(v!.trim());
+                          return n == null || n < 0 || n > 100 ? 'Enter 0 to 100.' : null;
+                        },
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+              if (editing) ...[
+                const SizedBox(height: Gap.sm),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  value: _archived,
+                  onChanged: (v) => setState(() => _archived = v),
+                  title: const Text('Archived'),
+                  subtitle: const Text('Hidden when picking items for a bill.'),
+                ),
+              ],
+              const SizedBox(height: Gap.lg),
+              FilledButton(onPressed: _save, child: Text(editing ? 'Save changes' : 'Save item')),
+              if (editing) ...[
+                const SizedBox(height: Gap.md),
+                OutlinedButton(onPressed: _delete, child: const Text('Delete item')),
+              ],
+            ],
           ),
         ),
       ),

@@ -69,4 +69,26 @@ void main() {
     expect(find.text('Your workspace is ready'), findsOneWidget);
     expect(find.text('Add your first lead'), findsOneWidget);
   });
+
+  testWidgets('an unknown address explains itself and leads home', (tester) async {
+    await pumpDemo(tester, '/no-such-page');
+    expect(find.text('This page does not exist'), findsOneWidget);
+    await tester.tap(find.text('Go to home'));
+    await tester.pumpAndSettle();
+    expect(find.text('Needs your attention'), findsOneWidget);
+  });
+
+  testWidgets('home shows payments as money and every shortcut fits a narrow phone', (
+    tester,
+  ) async {
+    await pumpDemo(tester, '/');
+    tester.view.physicalSize = const Size(320, 640);
+    await tester.pumpAndSettle();
+    for (final label in ['Add lead', 'Add task', 'Invoice', 'Reports']) {
+      final box = tester.getRect(find.text(label));
+      expect(box.left, greaterThanOrEqualTo(0), reason: label);
+      expect(box.right, lessThanOrEqualTo(320), reason: label);
+    }
+    expect(find.text('Payment of ₹20,000 recorded'), findsWidgets);
+  });
 }

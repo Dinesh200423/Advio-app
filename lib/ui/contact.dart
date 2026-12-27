@@ -30,3 +30,18 @@ Uri? whatsappLink(String phone, {String defaultCode = '91'}) {
 
 Uri? emailLink(String email) =>
     email.trim().isEmpty ? null : Uri(scheme: 'mailto', path: email.trim());
+
+// Spaces must be sent as %20: some mail apps show the "+" that a normal query string uses.
+String _query(Map<String, String> fields) =>
+    fields.entries.map((e) => '${e.key}=${Uri.encodeComponent(e.value)}').join('&');
+
+/// WhatsApp with [text] ready to send. Without a phone number, WhatsApp asks which chat.
+Uri whatsappMessageLink(String phone, String text) =>
+    (whatsappLink(phone) ?? Uri.https('wa.me', '/')).replace(query: _query({'text': text}));
+
+/// A new email with everything filled in. Without an address, the person adds it.
+Uri emailMessageLink(String email, String subject, String body) => Uri(
+  scheme: 'mailto',
+  path: email.trim(),
+  query: _query({'subject': subject, 'body': body.replaceAll('\n', '\r\n')}),
+);

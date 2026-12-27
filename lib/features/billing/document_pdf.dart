@@ -328,10 +328,23 @@ Future<Uint8List> buildDocumentPdf(DocumentData d) async {
   return doc.save();
 }
 
-/// Hands a finished PDF to the device's share or save sheet. Replaced in tests.
-typedef PdfSharer = Future<void> Function(Uint8List bytes, String fileName);
+/// Hands a finished PDF to the device's share or save sheet. False if it was closed without
+/// choosing anything, where the device says so. Replaced in tests.
+typedef PdfSharer = Future<bool> Function(
+  Uint8List bytes,
+  String fileName, {
+  String? subject,
+  String? body,
+  List<String>? emails,
+});
 
 final pdfSharerProvider = Provider<PdfSharer>(
   (_) =>
-      (bytes, fileName) => Printing.sharePdf(bytes: bytes, filename: fileName),
+      (bytes, fileName, {subject, body, emails}) => Printing.sharePdf(
+        bytes: bytes,
+        filename: fileName,
+        subject: subject,
+        body: body,
+        emails: emails,
+      ),
 );

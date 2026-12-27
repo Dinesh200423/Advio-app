@@ -31,7 +31,7 @@ class TeamScreen extends ConsumerWidget {
 
     if (!me.role.canManageTeam) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Team')),
+        appBar: AppBar(leading: backOrHome(context), title: const Text('Team')),
         body: const SafeArea(
           child: Frame(
             child: Padding(
@@ -60,61 +60,53 @@ class TeamScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
+        leading: backOrHome(context),
         title: const Text('Team'),
         actions: [
           TextButton(onPressed: () => context.push('/team/new'), child: const Text('Add person')),
         ],
       ),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(Gap.lg, 0, Gap.lg, Gap.xl),
-          child: Frame(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                for (var i = 0; i < active.length; i++)
-                  row(active[i], last: i == active.length - 1),
-                if (inactive.isNotEmpty) ...[
-                  const SectionHeader('Deactivated'),
-                  for (var i = 0; i < inactive.length; i++)
-                    row(inactive[i], last: i == inactive.length - 1),
-                ],
-                const SectionHeader('What each role can do'),
-                for (final r in Role.values)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: Gap.sm),
-                    child: Text.rich(
+      body: PageScroll(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            for (var i = 0; i < active.length; i++) row(active[i], last: i == active.length - 1),
+            if (inactive.isNotEmpty) ...[
+              const SectionHeader('Deactivated'),
+              for (var i = 0; i < inactive.length; i++)
+                row(inactive[i], last: i == inactive.length - 1),
+            ],
+            const SectionHeader('What each role can do'),
+            for (final r in Role.values)
+              Padding(
+                padding: const EdgeInsets.only(bottom: Gap.sm),
+                child: Text.rich(
+                  TextSpan(
+                    children: [
                       TextSpan(
-                        children: [
-                          TextSpan(
-                            text: '${r.label}. ',
-                            style: Type.small.copyWith(
-                              color: Palette.ink,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          TextSpan(text: roleSummary[r], style: Type.small),
-                        ],
+                        text: '${r.label}. ',
+                        style: Type.small.copyWith(color: Palette.ink, fontWeight: FontWeight.w600),
                       ),
-                    ),
+                      TextSpan(text: roleSummary[r], style: Type.small),
+                    ],
                   ),
-                if (demo) ...[
-                  const SectionHeader('Preview the app as someone else'),
-                  Text(
-                    'Sample workspace only. See what each role sees without signing out.',
-                    style: Type.small,
-                  ),
-                  const SizedBox(height: Gap.sm),
-                  FilterChips<String>(
-                    options: [for (final m in active) (m.id, '${m.firstName} · ${m.role.label}')],
-                    selected: preview ?? active.first.id,
-                    onSelected: (id) =>
-                        ref.read(previewAsProvider.notifier).set(id == active.first.id ? null : id),
-                  ),
-                ],
-              ],
-            ),
-          ),
+                ),
+              ),
+            if (demo) ...[
+              const SectionHeader('Preview the app as someone else'),
+              Text(
+                'Sample workspace only. See what each role sees without signing out.',
+                style: Type.small,
+              ),
+              const SizedBox(height: Gap.sm),
+              FilterChips<String>(
+                options: [for (final m in active) (m.id, '${m.firstName} · ${m.role.label}')],
+                selected: preview ?? active.first.id,
+                onSelected: (id) =>
+                    ref.read(previewAsProvider.notifier).set(id == active.first.id ? null : id),
+              ),
+            ],
+          ],
         ),
       ),
     );

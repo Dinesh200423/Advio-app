@@ -30,6 +30,18 @@ const _screens = [
   '/expenses/new',
   '/settings',
   '/subscription',
+  '/search',
+  '/catalog',
+  '/catalog/new',
+  '/catalog/k1',
+  '/import',
+  '/customers/new',
+  '/billing/quotations/new',
+  '/billing/invoices/new',
+  '/work/tasks/new',
+  '/work/projects/new',
+  '/team/new',
+  '/no-such-page',
   '/more',
   '/profile',
   '/terms',
@@ -46,12 +58,17 @@ void main() {
       addTearDown(tester.platformDispatcher.clearAllTestValues);
 
       final container = await pumpDemo(tester, '/');
+      // After pumpDemo, which sets its own size.
+      tester.view.physicalSize = const Size(320, 640);
+      await tester.pumpAndSettle();
+      final problems = <String>[];
       for (final path in _screens) {
         container.read(routerProvider).go(path);
         await tester.pumpAndSettle();
         final problem = tester.takeException();
-        expect(problem, isNull, reason: '$path at x$scale: $problem');
+        if (problem != null) problems.add('$path: ${'$problem'.split('\n').first}');
       }
+      expect(problems, isEmpty);
     });
   }
 

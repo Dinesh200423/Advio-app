@@ -30,6 +30,9 @@ abstract class Collection<T> extends Notifier<List<T>> {
   Timer? _debounce;
   StreamSubscription<void>? _changes;
 
+  /// Finishes when the first load from the server does. False if it could not be loaded.
+  Future<bool> firstLoad = Future.value(true);
+
   Backend? get _remote => ref.read(remoteProvider);
   String? get _businessId => ref.read(sessionProvider).businessId;
 
@@ -45,15 +48,15 @@ abstract class Collection<T> extends Notifier<List<T>> {
       _changes?.cancel();
       _debounce?.cancel();
     });
-    Future.microtask(reload);
+    firstLoad = Future.microtask(reload);
     return const [];
   }
 
   /// Fetches the latest from the server. Does nothing in the sample workspace.
-  Future<void> reload() async {
+  Future<bool> reload() async {
     final remote = _remote;
     final c = codec;
-    if (remote == null || c == null) return;
+    if (remote == null || c == null) return true;
     try {
       final rows = await remote.select(
         c.table,
@@ -62,8 +65,10 @@ abstract class Collection<T> extends Notifier<List<T>> {
         ascending: c.ascending,
       );
       if (ref.mounted) state = [for (final r in rows) c.fromRow(r)];
+      return true;
     } on BackendFailure catch (e) {
       ref.read(syncErrorsProvider.notifier).report(e);
+      return false;
     }
   }
 
@@ -463,6 +468,28 @@ final refreshAllProvider = Provider<Future<void> Function()>(
   (ref) =>
       () => refreshAll(ref),
 );
+
+/// Waits until everything has been fetched once. False if something could not be fetched in time.
+/// A page opened straight from its address needs this: a form opened before its record arrives
+/// would be blank, and saving it would overwrite the real details.
+Future<bool> workspaceLoaded(Ref ref) async {
+  final loads = await Future.wait([
+    ref.read(businessProvider.notifier).firstLoad,
+    ref.read(subscriptionProvider.notifier).firstLoad,
+    ref.read(membersProvider.notifier).firstLoad,
+    ref.read(leadsProvider.notifier).firstLoad,
+    ref.read(customersProvider.notifier).firstLoad,
+    ref.read(projectsProvider.notifier).firstLoad,
+    ref.read(tasksProvider.notifier).firstLoad,
+    ref.read(quotationsProvider.notifier).firstLoad,
+    ref.read(invoicesProvider.notifier).firstLoad,
+    ref.read(expensesProvider.notifier).firstLoad,
+    ref.read(catalogProvider.notifier).firstLoad,
+    ref.read(paymentsProvider.notifier).firstLoad,
+    ref.read(notificationsProvider.notifier).firstLoad,
+  ]).timeout(const Duration(seconds: 15), onTimeout: () => const [false]);
+  return !loads.contains(false);
+}
 
 /// Demo only: lets the owner preview the app as another team member to see what each role can do.
 class PreviewAs extends Notifier<String?> {

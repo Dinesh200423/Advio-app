@@ -121,91 +121,86 @@ class _CustomerFormScreenState extends ConsumerState<CustomerFormScreen> {
     final editing = _existing != null;
     return Scaffold(
       appBar: AppBar(title: Text(editing ? 'Edit customer' : 'New customer')),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(Gap.lg, Gap.sm, Gap.lg, Gap.xl),
-          child: Frame(
-            child: Form(
-              key: _form,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  TextFormField(
-                    controller: _name,
-                    textCapitalization: TextCapitalization.words,
-                    decoration: const InputDecoration(labelText: 'Contact name'),
-                    validator: (v) => requiredField(v, 'Enter the contact name.'),
-                  ),
-                  const SizedBox(height: Gap.md),
-                  TextFormField(
-                    controller: _company,
-                    textCapitalization: TextCapitalization.words,
-                    decoration: const InputDecoration(labelText: 'Company (optional)'),
-                  ),
-                  const SizedBox(height: Gap.md),
-                  TextFormField(
-                    controller: _phone,
-                    keyboardType: TextInputType.phone,
-                    decoration: const InputDecoration(labelText: 'Phone'),
-                  ),
-                  const SizedBox(height: Gap.md),
-                  TextFormField(
-                    controller: _email,
-                    keyboardType: TextInputType.emailAddress,
-                    decoration: const InputDecoration(labelText: 'Email'),
-                    validator: (v) => (v == null || v.trim().isEmpty) ? null : emailField(v),
-                  ),
-                  const SizedBox(height: Gap.md),
-                  TextFormField(
-                    controller: _taxId,
-                    textCapitalization: TextCapitalization.characters,
-                    decoration: InputDecoration(
-                      labelText: '${taxIdName(ref.watch(businessProvider).taxLabel)} (optional)',
-                      helperText: 'Printed under "Bill to" on their documents.',
-                    ),
-                    validator: (v) =>
-                        validateTaxId(v, taxLabel: ref.read(businessProvider).taxLabel),
-                    onChanged: (v) {
-                      final found = stateFromGstin(v);
-                      if (found.isNotEmpty && found != _state) setState(() => _state = found);
-                    },
-                  ),
-                  if (ref.watch(businessProvider).taxLabel.trim().toUpperCase() == 'GST') ...[
-                    const SizedBox(height: Gap.md),
-                    StatePicker(
-                      label: 'State',
-                      value: _state,
-                      helper: 'Where they are. Used as the place of supply on new bills.',
-                      onChanged: (v) => setState(() => _state = v),
-                    ),
-                  ],
-                  const SizedBox(height: Gap.md),
-                  TextFormField(
-                    controller: _address,
-                    minLines: 2,
-                    maxLines: 4,
-                    textCapitalization: TextCapitalization.sentences,
-                    decoration: const InputDecoration(
-                      labelText: 'Address (shown on quotations and invoices)',
-                      alignLabelWithHint: true,
-                    ),
-                  ),
-                  const SizedBox(height: Gap.md),
-                  TextFormField(
-                    controller: _notes,
-                    minLines: 3,
-                    maxLines: 6,
-                    textCapitalization: TextCapitalization.sentences,
-                    decoration: const InputDecoration(labelText: 'Notes', alignLabelWithHint: true),
-                  ),
-                  const SizedBox(height: Gap.lg),
-                  FilledButton(
-                    onPressed: _save,
-                    child: Text(editing ? 'Save changes' : 'Save customer'),
-                  ),
-                ],
+      body: PageScroll(
+        top: Gap.sm,
+        child: Form(
+          key: _form,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              TextFormField(
+                controller: _name,
+                textCapitalization: TextCapitalization.words,
+                decoration: const InputDecoration(labelText: 'Contact name'),
+                validator: (v) => requiredField(v, 'Enter the contact name.'),
               ),
-            ),
+              const SizedBox(height: Gap.md),
+              TextFormField(
+                controller: _company,
+                textCapitalization: TextCapitalization.words,
+                decoration: const InputDecoration(labelText: 'Company (optional)'),
+              ),
+              const SizedBox(height: Gap.md),
+              TextFormField(
+                controller: _phone,
+                keyboardType: TextInputType.phone,
+                decoration: const InputDecoration(labelText: 'Phone'),
+              ),
+              const SizedBox(height: Gap.md),
+              TextFormField(
+                controller: _email,
+                keyboardType: TextInputType.emailAddress,
+                decoration: const InputDecoration(labelText: 'Email'),
+                validator: (v) => (v == null || v.trim().isEmpty) ? null : emailField(v),
+              ),
+              const SizedBox(height: Gap.md),
+              TextFormField(
+                controller: _taxId,
+                textCapitalization: TextCapitalization.characters,
+                decoration: InputDecoration(
+                  labelText: '${taxIdName(ref.watch(businessProvider).taxLabel)} (optional)',
+                  helperText: 'Printed under "Bill to" on their documents.',
+                ),
+                validator: (v) => validateTaxId(v, taxLabel: ref.read(businessProvider).taxLabel),
+                onChanged: (v) {
+                  final found = stateFromGstin(v);
+                  if (found.isNotEmpty && found != _state) setState(() => _state = found);
+                },
+              ),
+              if (ref.watch(businessProvider).taxLabel.trim().toUpperCase() == 'GST') ...[
+                const SizedBox(height: Gap.md),
+                StatePicker(
+                  label: 'State',
+                  value: _state,
+                  helper: 'Where they are. It decides which kind of GST goes on their bills.',
+                  onChanged: (v) => setState(() => _state = v),
+                ),
+              ],
+              const SizedBox(height: Gap.md),
+              TextFormField(
+                controller: _address,
+                minLines: 2,
+                maxLines: 4,
+                textCapitalization: TextCapitalization.sentences,
+                decoration: const InputDecoration(
+                  labelText: 'Address (shown on quotations and invoices)',
+                  alignLabelWithHint: true,
+                ),
+              ),
+              const SizedBox(height: Gap.md),
+              TextFormField(
+                controller: _notes,
+                minLines: 3,
+                maxLines: 6,
+                textCapitalization: TextCapitalization.sentences,
+                decoration: const InputDecoration(labelText: 'Notes', alignLabelWithHint: true),
+              ),
+              const SizedBox(height: Gap.lg),
+              FilledButton(
+                onPressed: _save,
+                child: Text(editing ? 'Save changes' : 'Save customer'),
+              ),
+            ],
           ),
         ),
       ),

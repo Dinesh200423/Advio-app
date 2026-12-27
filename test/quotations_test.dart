@@ -68,7 +68,8 @@ void main() {
   testWidgets('the list shows total waiting on replies and filters by status', (tester) async {
     await pumpDemo(tester, '/billing');
     // QT-0003 is sent: (55,000 + 8,000) + 18% = 74,340.
-    expect(inBilling('₹74,340 waiting on a reply'), findsOneWidget);
+    expect(inBilling('waiting on a reply'), findsOneWidget);
+    expect(inBilling('₹74,340'), findsWidgets);
     expect(inBilling('QT-0001'), findsOneWidget);
     // QT-0001 was sent long ago and has passed its date, so it is Expired, not Sent.
     await tapVisible(tester, find.text('Expired 1'));
@@ -139,9 +140,10 @@ void main() {
       tester,
       '/billing/quotations/q1',
       overrides: [
-        pdfSharerProvider.overrideWithValue((b, n) async {
+        pdfSharerProvider.overrideWithValue((b, n, {subject, body, emails}) async {
           bytes = b;
           name = n;
+          return true;
         }),
       ],
     );

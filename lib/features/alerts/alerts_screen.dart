@@ -31,41 +31,36 @@ class _AlertsScreenState extends ConsumerState<AlertsScreen> {
     final notifier = ref.read(notificationsProvider.notifier);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Alerts')),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(Gap.lg, 0, Gap.lg, Gap.xl),
-          child: Frame(
-            child: alerts.isEmpty
-                ? const EmptyNote(
-                    title: 'No alerts yet',
-                    body: 'You will see new leads and tasks assigned to you, follow-ups, payments and anything overdue here.',
-                  )
-                : Column(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      if (unread > 0)
-                        TextButton(
-                          onPressed: () => notifier.markAllRead(me.id),
-                          child: const Text('Mark all as read'),
-                        ),
-                      for (var i = 0; i < alerts.length; i++)
-                        _AlertRow(
-                          title: alerts[i].title,
-                          body: alerts[i].body,
-                          when: relativeDay(alerts[i].at, now),
-                          unread: !alerts[i].read,
-                          last: i == alerts.length - 1,
-                          onTap: () {
-                            notifier.markRead(alerts[i].id);
-                            final route = alerts[i].route;
-                            if (route != null) context.push(route);
-                          },
-                        ),
-                    ],
-                  ),
-          ),
-        ),
+      appBar: AppBar(leading: backOrHome(context), title: const Text('Alerts')),
+      body: PageScroll(
+        child: alerts.isEmpty
+            ? const EmptyNote(
+                title: 'No alerts yet',
+                body: 'You will see new leads and tasks assigned to you, follow-ups, payments and anything overdue here.',
+              )
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  if (unread > 0)
+                    TextButton(
+                      onPressed: () => notifier.markAllRead(me.id),
+                      child: const Text('Mark all as read'),
+                    ),
+                  for (var i = 0; i < alerts.length; i++)
+                    _AlertRow(
+                      title: alerts[i].title,
+                      body: alerts[i].body,
+                      when: relativeDay(alerts[i].at, now),
+                      unread: !alerts[i].read,
+                      last: i == alerts.length - 1,
+                      onTap: () {
+                        notifier.markRead(alerts[i].id);
+                        final route = alerts[i].route;
+                        if (route != null) context.push(route);
+                      },
+                    ),
+                ],
+              ),
       ),
     );
   }

@@ -44,7 +44,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
 
     if (!ref.watch(currentMemberProvider).role.canSeeReports) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Reports')),
+        appBar: AppBar(leading: backOrHome(context), title: const Text('Reports')),
         body: const SafeArea(
           child: Frame(
             child: Padding(
@@ -60,134 +60,123 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
     }
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Reports')),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(Gap.lg, 0, Gap.lg, Gap.xl),
-          child: Frame(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                FilterChips<ReportRange>(
-                  options: [for (final r in ReportRange.values) (r, r.label)],
-                  selected: _range,
-                  onSelected: (r) => setState(() => _range = r),
-                ),
-                const SectionHeader('Money'),
-                FigurePair(
-                  Figure(money(cash.invoiced, currency), 'Invoiced'),
-                  Figure(money(cash.received, currency), 'Received'),
-                ),
-                FigurePair(
-                  Figure(money(cash.outstanding, currency), 'Outstanding now'),
-                  Figure(money(cash.overdue, currency), 'Overdue now'),
-                ),
-                FigurePair(
-                  Figure(money(spent, currency), 'Spent'),
-                  Figure(money(cash.received - spent, currency), 'Profit'),
-                ),
-                const SizedBox(height: Gap.sm),
-                Text(
-                  'Invoiced is what you billed in this period. Received is what customers actually paid, and is what ADVIO counts as revenue. Profit is Received minus Spent. They differ whenever customers pay late. ${cash.collectionRate == null ? '' : '${pct(cash.collectionRate)} of this period\'s invoices have been paid so far.'}',
-                  style: Type.small,
-                ),
-                const SizedBox(height: Gap.lg),
-                Text(
-                  'Last six months',
-                  style: Type.small.copyWith(color: Palette.ink, fontWeight: FontWeight.w600),
-                ),
-                const SizedBox(height: Gap.sm),
-                const Wrap(
-                  spacing: Gap.md,
-                  children: [_Key('Invoiced', Palette.mute), _Key('Received', Palette.ink)],
-                ),
-                const SizedBox(height: Gap.md),
-                SizedBox(
-                  height: 200,
-                  child: _MonthChart(months: cash.months, currency: currency),
-                ),
-                const SectionHeader('Leads'),
-                FigurePair(
-                  Figure('${leads.created}', 'Leads added'),
-                  Figure(pct(leads.conversionRate), 'Became customers'),
-                ),
-                const SizedBox(height: Gap.sm),
-                Text(
-                  'By stage',
-                  style: Type.small.copyWith(color: Palette.ink, fontWeight: FontWeight.w600),
-                ),
-                const SizedBox(height: Gap.xs),
-                for (final s in LeadStage.values)
-                  _BarRow(label: s.label, value: leads.byStage[s] ?? 0, max: leads.created),
-                if (leads.bySource.isNotEmpty) ...[
-                  const SizedBox(height: Gap.md),
-                  Text(
-                    'By source',
-                    style: Type.small.copyWith(color: Palette.ink, fontWeight: FontWeight.w600),
-                  ),
-                  const SizedBox(height: Gap.xs),
-                  for (var i = 0; i < leads.bySource.length; i++)
-                    RuledRow(
-                      title: leads.bySource[i].source.label,
-                      subtitle: leads.bySource[i].won == 0
-                          ? null
-                          : '${leads.bySource[i].won} became customers',
-                      trailing: Text('${leads.bySource[i].leads}', style: Type.figure),
-                      last: i == leads.bySource.length - 1,
-                    ),
-                ],
-                const SectionHeader('Quotations'),
-                FigurePair(
-                  Figure(pct(quotes.acceptanceRate), 'Acceptance rate'),
-                  Figure(money(quotes.valueAccepted, currency), 'Value accepted'),
-                ),
-                FigurePair(
-                  Figure(money(quotes.valueSent, currency), 'Value quoted'),
-                  Figure('${quotes.counts[QuotationStatus.sent] ?? 0}', 'Waiting for a reply'),
-                ),
-                const SizedBox(height: Gap.xs),
-                Text(
-                  'Acceptance is accepted out of every quotation that was accepted, rejected or ran out of time.',
-                  style: Type.micro,
-                ),
-                const SectionHeader('Customers'),
-                FigurePair(
-                  Figure('${customers.total}', 'Customers'),
-                  Figure('${customers.added}', 'Added in this period'),
-                ),
-                if (customers.top.isNotEmpty) ...[
-                  const SizedBox(height: Gap.sm),
-                  Text(
-                    'Most invoiced',
-                    style: Type.small.copyWith(color: Palette.ink, fontWeight: FontWeight.w600),
-                  ),
-                  for (var i = 0; i < customers.top.length; i++)
-                    RuledRow(
-                      title: customers.top[i].customer.displayName,
-                      trailing: Text(
-                        money(customers.top[i].invoiced, currency),
-                        style: Type.figure,
-                      ),
-                      last: i == customers.top.length - 1,
-                    ),
-                ],
-                const SectionHeader('Tasks'),
-                FigurePair(
-                  Figure(pct(tasks.completionRate), 'Completed'),
-                  Figure('${tasks.open}', 'Still open'),
-                ),
-                FigurePair(
-                  Figure('${tasks.overdue}', 'Overdue'),
-                  Figure('${tasks.total}', 'In total'),
-                ),
-                const SizedBox(height: Gap.xs),
-                const Text(
-                  'Tasks are counted across all time, not just this period.',
-                  style: Type.micro,
-                ),
-              ],
+      appBar: AppBar(leading: backOrHome(context), title: const Text('Reports')),
+      body: PageScroll(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            FilterChips<ReportRange>(
+              options: [for (final r in ReportRange.values) (r, r.label)],
+              selected: _range,
+              onSelected: (r) => setState(() => _range = r),
             ),
-          ),
+            const SectionHeader('Money'),
+            FigurePair(
+              Figure(money(cash.invoiced, currency), 'Invoiced'),
+              Figure(money(cash.received, currency), 'Received'),
+            ),
+            FigurePair(
+              Figure(money(cash.outstanding, currency), 'Outstanding now'),
+              Figure(money(cash.overdue, currency), 'Overdue now'),
+            ),
+            FigurePair(
+              Figure(money(spent, currency), 'Spent'),
+              Figure(money(cash.received - spent, currency), 'Profit'),
+            ),
+            const SizedBox(height: Gap.sm),
+            Text(
+              'Invoiced is what you billed in this period. Received is what customers actually paid, and is what ADVIO counts as revenue. Profit is Received minus Spent. They differ whenever customers pay late. ${cash.collectionRate == null ? '' : '${pct(cash.collectionRate)} of this period\'s invoices have been paid so far.'}',
+              style: Type.small,
+            ),
+            const SizedBox(height: Gap.lg),
+            Text(
+              'Last six months',
+              style: Type.small.copyWith(color: Palette.ink, fontWeight: FontWeight.w600),
+            ),
+            const SizedBox(height: Gap.sm),
+            const Wrap(
+              spacing: Gap.md,
+              children: [_Key('Invoiced', Palette.mute), _Key('Received', Palette.ink)],
+            ),
+            const SizedBox(height: Gap.md),
+            SizedBox(
+              height: 200,
+              child: _MonthChart(months: cash.months, currency: currency),
+            ),
+            const SectionHeader('Leads'),
+            FigurePair(
+              Figure('${leads.created}', 'Leads added'),
+              Figure(pct(leads.conversionRate), 'Became customers'),
+            ),
+            const SizedBox(height: Gap.sm),
+            Text(
+              'By stage',
+              style: Type.small.copyWith(color: Palette.ink, fontWeight: FontWeight.w600),
+            ),
+            const SizedBox(height: Gap.xs),
+            for (final s in LeadStage.values)
+              _BarRow(label: s.label, value: leads.byStage[s] ?? 0, max: leads.created),
+            if (leads.bySource.isNotEmpty) ...[
+              const SizedBox(height: Gap.md),
+              Text(
+                'By source',
+                style: Type.small.copyWith(color: Palette.ink, fontWeight: FontWeight.w600),
+              ),
+              const SizedBox(height: Gap.xs),
+              for (var i = 0; i < leads.bySource.length; i++)
+                RuledRow(
+                  title: leads.bySource[i].source.label,
+                  subtitle: leads.bySource[i].won == 0
+                      ? null
+                      : '${leads.bySource[i].won} became customers',
+                  trailing: Text('${leads.bySource[i].leads}', style: Type.figure),
+                  last: i == leads.bySource.length - 1,
+                ),
+            ],
+            const SectionHeader('Quotations'),
+            FigurePair(
+              Figure(pct(quotes.acceptanceRate), 'Acceptance rate'),
+              Figure(money(quotes.valueAccepted, currency), 'Value accepted'),
+            ),
+            FigurePair(
+              Figure(money(quotes.valueSent, currency), 'Value quoted'),
+              Figure('${quotes.counts[QuotationStatus.sent] ?? 0}', 'Waiting for a reply'),
+            ),
+            const SizedBox(height: Gap.xs),
+            Text(
+              'Acceptance is accepted out of every quotation that was accepted, rejected or ran out of time.',
+              style: Type.micro,
+            ),
+            const SectionHeader('Customers'),
+            FigurePair(
+              Figure('${customers.total}', 'Customers'),
+              Figure('${customers.added}', 'Added in this period'),
+            ),
+            if (customers.top.isNotEmpty) ...[
+              const SizedBox(height: Gap.sm),
+              Text(
+                'Most invoiced',
+                style: Type.small.copyWith(color: Palette.ink, fontWeight: FontWeight.w600),
+              ),
+              for (var i = 0; i < customers.top.length; i++)
+                RuledRow(
+                  title: customers.top[i].customer.displayName,
+                  trailing: Text(money(customers.top[i].invoiced, currency), style: Type.figure),
+                  last: i == customers.top.length - 1,
+                ),
+            ],
+            const SectionHeader('Tasks'),
+            FigurePair(
+              Figure(pct(tasks.completionRate), 'Completed'),
+              Figure('${tasks.open}', 'Still open'),
+            ),
+            FigurePair(Figure('${tasks.overdue}', 'Overdue'), Figure('${tasks.total}', 'In total')),
+            const SizedBox(height: Gap.xs),
+            const Text(
+              'Tasks are counted across all time, not just this period.',
+              style: Type.micro,
+            ),
+          ],
         ),
       ),
     );

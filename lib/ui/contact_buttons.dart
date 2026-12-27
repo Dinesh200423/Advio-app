@@ -21,22 +21,28 @@ class ContactButtons extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final tight = OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 6));
-    Widget button(String label, Uri? uri, String what) => Expanded(
+    final tight = OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 12));
+    Widget button(String label, IconData icon, Uri? uri, String what) => Expanded(
       child: OutlinedButton(
         style: tight,
         onPressed: uri == null ? null : () => _open(context, ref, uri, what),
         // Scales down rather than overflowing when the phone's text size is large.
-        child: FittedBox(fit: BoxFit.scaleDown, child: Text(label)),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [Icon(icon, size: 18), const SizedBox(width: 6), Text(label)],
+          ),
+        ),
       ),
     );
     return Row(
       children: [
-        button('Call', callLink(phone), 'the phone'),
+        button('Call', Icons.call_outlined, callLink(phone), 'the phone'),
         const SizedBox(width: Gap.sm),
-        button('WhatsApp', whatsappLink(phone), 'WhatsApp'),
+        button('WhatsApp', Icons.chat_outlined, whatsappLink(phone), 'WhatsApp'),
         const SizedBox(width: Gap.sm),
-        button('Email', emailLink(email), 'email'),
+        button('Email', Icons.mail_outline_rounded, emailLink(email), 'email'),
       ],
     );
   }

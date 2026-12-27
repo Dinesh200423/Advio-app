@@ -114,89 +114,85 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
     final editing = _existing != null;
     return Scaffold(
       appBar: AppBar(title: Text(editing ? 'Edit expense' : 'New expense')),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(Gap.lg, Gap.sm, Gap.lg, Gap.xl),
-          child: Frame(
-            child: Form(
-              key: _form,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  TextFormField(
-                    controller: _title,
-                    textCapitalization: TextCapitalization.sentences,
-                    decoration: const InputDecoration(labelText: 'What was it for'),
-                    validator: (v) => requiredField(v, 'Enter what this expense was for.'),
-                  ),
-                  const SizedBox(height: Gap.md),
-                  TextFormField(
-                    controller: _amount,
-                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                    decoration: InputDecoration(labelText: 'Amount ($currency)'),
-                    validator: (v) {
-                      final n = double.tryParse((v ?? '').replaceAll(',', '').trim());
-                      return n == null || n <= 0 ? 'Enter the amount paid.' : null;
-                    },
-                  ),
-                  const SizedBox(height: Gap.md),
-                  DateField(
-                    label: 'Paid on',
-                    value: _date,
-                    clearable: false,
-                    lastDate: ref.read(nowProvider),
-                    onChanged: (d) => setState(() => _date = d!),
-                  ),
-                  const SizedBox(height: Gap.md),
-                  DropdownButtonFormField<ExpenseCategory>(
-                    isExpanded: true,
-                    initialValue: _category,
-                    decoration: const InputDecoration(labelText: 'Category'),
-                    items: [
-                      for (final c in ExpenseCategory.values)
-                        DropdownMenuItem(value: c, child: Text(c.label)),
-                    ],
-                    onChanged: (v) => setState(() => _category = v!),
-                  ),
-                  const SizedBox(height: Gap.md),
-                  TextFormField(
-                    controller: _vendor,
-                    textCapitalization: TextCapitalization.words,
-                    decoration: const InputDecoration(labelText: 'Paid to (optional)'),
-                  ),
-                  const SizedBox(height: Gap.md),
-                  DropdownButtonFormField<String?>(
-                    isExpanded: true,
-                    initialValue: _projectId,
-                    decoration: const InputDecoration(labelText: 'Project (optional)'),
-                    items: [
-                      const DropdownMenuItem(value: null, child: Text('Not tied to a project')),
-                      for (final p in projects) DropdownMenuItem(value: p.id, child: Text(p.name)),
-                    ],
-                    onChanged: (v) => setState(() => _projectId = v),
-                  ),
-                  const SizedBox(height: Gap.md),
-                  TextFormField(
-                    controller: _note,
-                    maxLines: 3,
-                    textCapitalization: TextCapitalization.sentences,
-                    decoration: const InputDecoration(
-                      labelText: 'Note (optional)',
-                      alignLabelWithHint: true,
-                    ),
-                  ),
-                  const SizedBox(height: Gap.lg),
-                  FilledButton(
-                    onPressed: _save,
-                    child: Text(editing ? 'Save changes' : 'Save expense'),
-                  ),
-                  if (editing) ...[
-                    const SizedBox(height: Gap.md),
-                    OutlinedButton(onPressed: _delete, child: const Text('Delete expense')),
-                  ],
-                ],
+      body: PageScroll(
+        top: Gap.sm,
+        child: Form(
+          key: _form,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              TextFormField(
+                controller: _title,
+                textCapitalization: TextCapitalization.sentences,
+                decoration: const InputDecoration(labelText: 'What was it for'),
+                validator: (v) => requiredField(v, 'Enter what this expense was for.'),
               ),
-            ),
+              const SizedBox(height: Gap.md),
+              TextFormField(
+                controller: _amount,
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                decoration: InputDecoration(labelText: 'Amount ($currency)'),
+                validator: (v) {
+                  final n = double.tryParse((v ?? '').replaceAll(',', '').trim());
+                  return n == null || n <= 0 ? 'Enter the amount paid.' : null;
+                },
+              ),
+              const SizedBox(height: Gap.md),
+              DateField(
+                label: 'Paid on',
+                value: _date,
+                clearable: false,
+                lastDate: ref.read(nowProvider),
+                onChanged: (d) => setState(() => _date = d!),
+              ),
+              const SizedBox(height: Gap.md),
+              DropdownButtonFormField<ExpenseCategory>(
+                isExpanded: true,
+                initialValue: _category,
+                decoration: const InputDecoration(labelText: 'Category'),
+                items: [
+                  for (final c in ExpenseCategory.values)
+                    DropdownMenuItem(value: c, child: Text(c.label)),
+                ],
+                onChanged: (v) => setState(() => _category = v!),
+              ),
+              const SizedBox(height: Gap.md),
+              TextFormField(
+                controller: _vendor,
+                textCapitalization: TextCapitalization.words,
+                decoration: const InputDecoration(labelText: 'Paid to (optional)'),
+              ),
+              const SizedBox(height: Gap.md),
+              DropdownButtonFormField<String?>(
+                isExpanded: true,
+                initialValue: _projectId,
+                decoration: const InputDecoration(labelText: 'Project (optional)'),
+                items: [
+                  const DropdownMenuItem(value: null, child: Text('Not tied to a project')),
+                  for (final p in projects) DropdownMenuItem(value: p.id, child: Text(p.name)),
+                ],
+                onChanged: (v) => setState(() => _projectId = v),
+              ),
+              const SizedBox(height: Gap.md),
+              TextFormField(
+                controller: _note,
+                maxLines: 3,
+                textCapitalization: TextCapitalization.sentences,
+                decoration: const InputDecoration(
+                  labelText: 'Note (optional)',
+                  alignLabelWithHint: true,
+                ),
+              ),
+              const SizedBox(height: Gap.lg),
+              FilledButton(
+                onPressed: _save,
+                child: Text(editing ? 'Save changes' : 'Save expense'),
+              ),
+              if (editing) ...[
+                const SizedBox(height: Gap.md),
+                OutlinedButton(onPressed: _delete, child: const Text('Delete expense')),
+              ],
+            ],
           ),
         ),
       ),

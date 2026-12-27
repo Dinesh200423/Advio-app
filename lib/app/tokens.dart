@@ -1,31 +1,51 @@
 import 'package:material_ui/material_ui.dart';
 
-/// Colours, spacing and type for ADVIO. The lime is the brand colour and is kept for
-/// the one primary action on a screen and for the active marker in navigation.
+/// Colours, spacing and type for ADVIO. Ink is for the app's own frame (dock, menu, balance card),
+/// white is for the person's records, and lime marks the one thing to do or where you are.
 abstract final class Palette {
-  static const paper = Color(0xFFF3F4F0);
+  static const paper = Color(0xFFF2F4ED);
   static const surface = Color(0xFFFFFFFF);
-  static const ink = Color(0xFF1C1C1C);
-  static const graphite = Color(0xFF5E5E5E);
-  static const mute = Color(0xFF8A8F94);
-  static const line = Color(0xFFD6D6D6);
-  static const lime = Color(0xFFD4F53C);
+  static const ink = Color(0xFF191B17);
+  static const graphite = Color(0xFF555A50);
+  static const mute = Color(0xFF686D63);
+  static const line = Color(0xFFE1E4DA);
 
-  static const clay = Color(0xFFB5482F);
-  static const moss = Color(0xFF3F7A4D);
-  static const amber = Color(0xFF9A6B00);
-  static const slate = Color(0xFF44627A);
-  static const olive = Color(0xFF6F8A00);
+  /// Edges of things you can type in or press, which need to be seen more than a divider.
+  static const edge = Color(0xFFC9CDC0);
+
+  /// The groove behind a switch.
+  static const well = Color(0xFFE5E8DC);
+  static const lime = Color(0xFFD4F53C);
+  static const limeSoft = Color(0xFFECF9B8);
+
+  /// Text you can press. A lime dark enough to read on white.
+  static const link = Color(0xFF4C6100);
+
+  static const clay = Color(0xFFB83A22);
+  static const moss = Color(0xFF2B7443);
+  static const amber = Color(0xFF875C00);
+  static const slate = Color(0xFF345C85);
+  static const olive = Color(0xFF5B7200);
 }
 
 /// The white rounded surface every card, tile and list item sits on.
 abstract final class Decor {
+  static const radius = 20.0;
   static BoxDecoration card({Color color = Palette.surface}) => BoxDecoration(
     color: color,
-    borderRadius: BorderRadius.circular(16),
+    borderRadius: BorderRadius.circular(radius),
     border: Border.all(color: Palette.line),
-    boxShadow: const [BoxShadow(color: Color(0x0D000000), blurRadius: 8, offset: Offset(0, 2))],
   );
+}
+
+/// How long things move for. Everything that moves uses these, so the app feels like one piece.
+abstract final class Motion {
+  static const quick = Duration(milliseconds: 140);
+  static const normal = Duration(milliseconds: 240);
+  static const curve = Curves.easeOutCubic;
+
+  /// True when the person has asked their phone to reduce motion.
+  static bool reduced(BuildContext context) => MediaQuery.disableAnimationsOf(context);
 }
 
 abstract final class Gap {
@@ -34,6 +54,9 @@ abstract final class Gap {
   static const md = 16.0;
   static const lg = 24.0;
   static const xl = 40.0;
+
+  /// The margin down each side of a page.
+  static const page = 20.0;
 }
 
 abstract final class Type {
@@ -52,6 +75,9 @@ abstract final class Type {
     fontFamily: 'KronaOne',
     fontSize: 20,
     height: 1.3,
+    // It has one weight; asking for another makes a smeared fake bold.
+    fontWeight: FontWeight.w400,
+    letterSpacing: 0,
     color: Palette.ink,
   );
   static const heading = TextStyle(
@@ -61,12 +87,18 @@ abstract final class Type {
     letterSpacing: -0.1,
     color: Palette.ink,
   );
-  static const body = TextStyle(fontSize: 15, height: 1.5, color: Palette.ink);
-  static const small = TextStyle(fontSize: 13, height: 1.4, color: Palette.graphite);
-  static const micro = TextStyle(fontSize: 12, height: 1.35, color: Palette.mute);
+  static const body = TextStyle(fontSize: 15, height: 1.45, letterSpacing: 0, color: Palette.ink);
+  static const small = TextStyle(
+    fontSize: 13,
+    height: 1.4,
+    letterSpacing: 0,
+    color: Palette.graphite,
+  );
+  static const micro = TextStyle(fontSize: 12, height: 1.35, letterSpacing: 0, color: Palette.mute);
   static const figure = TextStyle(
     fontSize: 15,
     height: 1.4,
+    letterSpacing: 0,
     fontWeight: FontWeight.w600,
     color: Palette.ink,
     fontFeatures: _tabular,

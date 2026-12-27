@@ -10,6 +10,7 @@ import '../../domain/enums.dart';
 import '../../domain/permissions.dart';
 import '../../ui/format.dart';
 import '../../ui/widgets.dart';
+import '../shell/app_menu.dart';
 import 'dashboard_data.dart';
 
 /// One of the round buttons under the balance card.
@@ -44,7 +45,7 @@ class DashboardScreen extends ConsumerWidget {
     ];
 
     return SingleChildScrollView(
-      padding: const EdgeInsets.only(bottom: Gap.lg),
+      padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom + Gap.lg),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -56,15 +57,17 @@ class DashboardScreen extends ConsumerWidget {
             hero: _BalanceCard(data: data, currency: currency),
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(Gap.lg, Gap.lg, Gap.lg, 0),
+            padding: const EdgeInsets.fromLTRB(Gap.page, Gap.lg, Gap.page, 0),
             child: Frame(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisAlignment: MainAxisAlignment.spaceAround,
-                    children: [for (final s in shortcuts) _ShortcutButton(shortcut: s)],
+                    // Equal shares of the width, so the last one is never pushed off a narrow phone.
+                    children: [
+                      for (final s in shortcuts) Expanded(child: _ShortcutButton(shortcut: s)),
+                    ],
                   ),
                   const SizedBox(height: Gap.lg),
                   if (subscription.state == SubscriptionState.trialing)
@@ -178,24 +181,15 @@ class _Header extends StatelessWidget {
                 _RoundButton(
                   label: 'Menu',
                   icon: Icons.menu_rounded,
-                  onTap: () => Scaffold.of(context).openDrawer(),
+                  onTap: () => openAppMenu(context),
                 ),
                 const SizedBox(width: Gap.sm),
                 Expanded(
-                  child: Container(
-                    height: 40,
-                    padding: const EdgeInsets.symmetric(horizontal: Gap.md),
-                    alignment: Alignment.centerLeft,
-                    decoration: BoxDecoration(
-                      color: Palette.ink.withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: Text(
-                      business,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: Type.small.copyWith(color: Palette.ink, fontWeight: FontWeight.w600),
-                    ),
+                  child: Text(
+                    business,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Type.heading,
                   ),
                 ),
                 const SizedBox(width: Gap.sm),
@@ -259,7 +253,7 @@ class _RoundButton extends StatelessWidget {
                 width: 40,
                 height: 40,
                 decoration: BoxDecoration(
-                  color: Palette.ink.withValues(alpha: 0.1),
+                  color: Colors.white.withValues(alpha: 0.45),
                   shape: BoxShape.circle,
                 ),
                 child: Icon(icon, size: 22, color: Palette.ink),
@@ -382,10 +376,10 @@ class _ShortcutButton extends StatelessWidget {
   final _Shortcut shortcut;
 
   @override
-  Widget build(BuildContext context) => SizedBox(
-    width: 76,
-    child: InkWell(
-      borderRadius: BorderRadius.circular(16),
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    child: Tappable(
+      decoration: const BoxDecoration(),
       onTap: () => context.push(shortcut.route),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -435,7 +429,7 @@ class _AttentionCardState extends State<_AttentionCard> {
               padding: const EdgeInsets.symmetric(vertical: Gap.sm),
               child: Row(
                 children: [
-                  const Icon(Icons.check_circle, color: Color(0xFF16A34A), size: 30),
+                  const Icon(Icons.check_circle, color: Palette.moss, size: 30),
                   const SizedBox(width: Gap.md),
                   Expanded(
                     child: Text(
@@ -474,6 +468,8 @@ class _AttentionCardState extends State<_AttentionCard> {
                         const SizedBox(width: Gap.sm),
                         const StatusLabel('Overdue', color: Palette.clay),
                       ],
+                      const SizedBox(width: Gap.xs),
+                      const Icon(Icons.chevron_right_rounded, color: Palette.mute),
                     ],
                   ),
                 ),
@@ -516,10 +512,7 @@ class _TrialNote extends StatelessWidget {
     width: double.infinity,
     margin: const EdgeInsets.only(bottom: Gap.lg),
     padding: const EdgeInsets.symmetric(horizontal: Gap.md, vertical: Gap.sm),
-    decoration: BoxDecoration(
-      color: Palette.lime.withValues(alpha: 0.4),
-      borderRadius: BorderRadius.circular(16),
-    ),
+    decoration: BoxDecoration(color: Palette.limeSoft, borderRadius: BorderRadius.circular(16)),
     // A wrap, so large text puts the button under the sentence instead of overflowing.
     child: Wrap(
       alignment: WrapAlignment.spaceBetween,

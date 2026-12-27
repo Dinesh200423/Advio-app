@@ -115,3 +115,16 @@ String? validateHsn(String? value) {
   if (v.isEmpty) return null;
   return RegExp(r'^\d{4,8}$').hasMatch(v) ? null : 'An HSN or SAC code has 4 to 8 digits.';
 }
+
+/// One plain sentence under the "place of supply" box, saying what the choice does to this bill.
+String placeOfSupplyHint({required String businessState, required String placeOfSupply}) {
+  if (businessState.isEmpty) {
+    return 'First set your own state in Business settings, so the right GST goes on the bill.';
+  }
+  if (placeOfSupply.isEmpty) {
+    return 'Where the customer is. It decides which kind of GST goes on the bill.';
+  }
+  return businessState == placeOfSupply
+      ? 'Same state as you, so this bill shows CGST and SGST.'
+      : 'Not your state, so this bill shows IGST.';
+}

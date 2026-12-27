@@ -1,27 +1,58 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../app/tokens.dart';
 import '../../domain/enums.dart';
 import '../../domain/permissions.dart';
 
-/// One place the menu can lead. The colour is the small bar shown beside it.
-class MenuEntry {
-  const MenuEntry(this.label, this.route, this.color);
+enum MenuGroup {
+  money('Money'),
+  workspace('Workspace'),
+  you('You and ADVIO');
+
+  const MenuGroup(this.label);
   final String label;
-  final String route;
-  final Color color;
 }
 
-/// What the menu and the More page show. Each role only sees what it can open.
+/// One place the menu can lead.
+class MenuEntry {
+  const MenuEntry(this.group, this.label, this.route, this.icon);
+  final MenuGroup group;
+  final String label;
+  final String route;
+  final IconData icon;
+}
+
+/// What the menu and the More page show, group by group. Each role only sees what it can open.
 List<MenuEntry> menuEntriesFor(Role role) => [
-  if (role.canSeeReports) const MenuEntry('Reports', '/reports', Palette.ink),
-  if (role.canSeeMoney) const MenuEntry('Expenses', '/expenses', Color(0xFFDC2626)),
-  if (role.canSeeMoney) const MenuEntry('Item catalogue', '/catalog', Palette.slate),
-  if (role.canSeeMoney) const MenuEntry('Import from a file', '/import', Palette.olive),
-  if (role.canManageTeam) const MenuEntry('Team', '/team', Palette.ink),
-  if (role.canEditSettings) const MenuEntry('Business settings', '/settings', Palette.graphite),
-  if (role.canManageSubscription) const MenuEntry('Subscription', '/subscription', Palette.olive),
-  const MenuEntry('My profile', '/profile', Color(0xFF16A34A)),
-  const MenuEntry('Terms of service', '/terms', Palette.mute),
-  const MenuEntry('Privacy policy', '/privacy', Palette.mute),
+  if (role.canSeeReports)
+    const MenuEntry(MenuGroup.money, 'Reports', '/reports', Icons.bar_chart_rounded),
+  if (role.canSeeMoney)
+    const MenuEntry(MenuGroup.money, 'Expenses', '/expenses', Icons.payments_outlined),
+  if (role.canSeeMoney)
+    const MenuEntry(MenuGroup.money, 'Item catalogue', '/catalog', Icons.sell_outlined),
+  if (role.canSeeMoney)
+    const MenuEntry(
+      MenuGroup.workspace,
+      'Import from a file',
+      '/import',
+      Icons.upload_file_outlined,
+    ),
+  if (role.canManageTeam)
+    const MenuEntry(MenuGroup.workspace, 'Team', '/team', Icons.group_outlined),
+  if (role.canEditSettings)
+    const MenuEntry(
+      MenuGroup.workspace,
+      'Business settings',
+      '/settings',
+      Icons.storefront_outlined,
+    ),
+  if (role.canManageSubscription)
+    const MenuEntry(
+      MenuGroup.workspace,
+      'Subscription',
+      '/subscription',
+      Icons.workspace_premium_outlined,
+    ),
+  const MenuEntry(MenuGroup.you, 'My profile', '/profile', Icons.person_outline_rounded),
+  const MenuEntry(MenuGroup.you, 'Terms of service', '/terms', Icons.description_outlined),
+  const MenuEntry(MenuGroup.you, 'Privacy policy', '/privacy', Icons.shield_outlined),
 ];

@@ -65,7 +65,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with _Submitting {
                 TextFormField(
                   controller: _email,
                   keyboardType: TextInputType.emailAddress,
-                  autofillHints: const [AutofillHints.email],
+                  autofillHints: const [AutofillHints.username, AutofillHints.email],
                   decoration: const InputDecoration(labelText: 'Email'),
                   validator: emailField,
                   textInputAction: TextInputAction.next,
@@ -169,7 +169,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> with _Submittin
                 TextFormField(
                   controller: _email,
                   keyboardType: TextInputType.emailAddress,
-                  autofillHints: const [AutofillHints.email],
+                  autofillHints: const [AutofillHints.newUsername, AutofillHints.email],
                   decoration: const InputDecoration(labelText: 'Email'),
                   validator: emailField,
                   textInputAction: TextInputAction.next,
@@ -365,35 +365,46 @@ class _NewPasswordScreenState extends ConsumerState<NewPasswordScreen> with _Sub
   Widget build(BuildContext context) {
     return AuthLayout(
       title: 'Choose a new password',
-      subtitle: 'For ${ref.watch(sessionProvider).email}. You will stay signed in.',
+      subtitle: 'You will stay signed in.',
       children: [
         Form(
           key: _form,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              PasswordField(
-                controller: _password,
-                label: 'New password',
-                autofillHints: const [AutofillHints.newPassword],
-                helperText: 'At least 8 characters.',
-                validator: passwordField,
-                textInputAction: TextInputAction.next,
-              ),
-              const SizedBox(height: Gap.md),
-              PasswordField(
-                controller: _again,
-                label: 'Type it again',
-                validator: (v) => v == _password.text ? null : 'The two passwords are different.',
-                onSubmitted: (_) => _submit(),
-              ),
-              const SizedBox(height: Gap.lg),
-              FormError(error),
-              FilledButton(
-                onPressed: busy ? null : _submit,
-                child: Text(busy ? 'Saving…' : 'Save password'),
-              ),
-            ],
+          child: AutofillGroup(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // Shown so people and password managers know which account this is for.
+                TextFormField(
+                  initialValue: ref.watch(sessionProvider).email,
+                  readOnly: true,
+                  autofillHints: const [AutofillHints.username],
+                  decoration: const InputDecoration(labelText: 'Email'),
+                ),
+                const SizedBox(height: Gap.md),
+                PasswordField(
+                  controller: _password,
+                  label: 'New password',
+                  autofillHints: const [AutofillHints.newPassword],
+                  helperText: 'At least 8 characters.',
+                  validator: passwordField,
+                  textInputAction: TextInputAction.next,
+                ),
+                const SizedBox(height: Gap.md),
+                PasswordField(
+                  controller: _again,
+                  label: 'Type it again',
+                  autofillHints: const [AutofillHints.newPassword],
+                  validator: (v) => v == _password.text ? null : 'The two passwords are different.',
+                  onSubmitted: (_) => _submit(),
+                ),
+                const SizedBox(height: Gap.lg),
+                FormError(error),
+                FilledButton(
+                  onPressed: busy ? null : _submit,
+                  child: Text(busy ? 'Saving…' : 'Save password'),
+                ),
+              ],
+            ),
           ),
         ),
       ],
