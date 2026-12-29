@@ -70,26 +70,25 @@ class _AppShellState extends ConsumerState<AppShell> {
       appBar: title == null
           ? null
           : AppBar(
-              toolbarHeight: 60,
-              titleSpacing: Gap.xs,
-              leadingWidth: 64,
+              toolbarHeight: 64,
+              titleSpacing: 12,
+              leadingWidth: Gap.page + 48,
               leading: Align(
                 alignment: Alignment.centerRight,
-                child: IconButton(
-                  tooltip: 'Menu',
-                  constraints: const BoxConstraints.tightFor(width: 48, height: 48),
-                  icon: const Icon(Icons.menu_rounded),
-                  onPressed: () => openAppMenu(context),
+                child: RoundButton(
+                  label: 'Menu',
+                  icon: Icons.menu_rounded,
+                  onTap: () => openAppMenu(context),
                 ),
               ),
               title: Text(title, style: Type.title),
               actions: [
-                IconButton(
-                  tooltip: 'Search',
-                  icon: const Icon(Icons.search_rounded, size: 26),
-                  onPressed: () => context.push('/search'),
+                RoundButton(
+                  label: 'Search',
+                  icon: Icons.search_rounded,
+                  onTap: () => context.push('/search'),
                 ),
-                const SizedBox(width: Gap.sm),
+                const SizedBox(width: Gap.page),
               ],
             ),
       body: _TabFade(index: shell.currentIndex, child: shell),

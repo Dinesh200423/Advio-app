@@ -59,6 +59,7 @@ class _LeadsScreenState extends ConsumerState<LeadsScreen> {
     ];
 
     return PageScroll(
+      onRefresh: ref.read(refreshAllProvider),
       top: Gap.md,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -87,7 +88,7 @@ class _LeadsScreenState extends ConsumerState<LeadsScreen> {
               _filter = v;
             }),
           ),
-          const SizedBox(height: Gap.sm),
+          const SizedBox(height: Gap.md),
           if (visible.isEmpty)
             active.isEmpty && _filter == 'all' && _query.isEmpty
                 ? EmptyNote(

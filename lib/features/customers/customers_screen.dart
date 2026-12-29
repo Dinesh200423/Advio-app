@@ -40,6 +40,7 @@ class _CustomersScreenState extends ConsumerState<CustomersScreen> {
     final owed = balances.values.fold(0.0, (s, b) => s + b);
 
     return PageScroll(
+      onRefresh: ref.read(refreshAllProvider),
       top: Gap.md,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -70,7 +71,7 @@ class _CustomersScreenState extends ConsumerState<CustomersScreen> {
               }),
             ),
           ],
-          const SizedBox(height: Gap.sm),
+          const SizedBox(height: Gap.md),
           if (visible.isEmpty)
             all.isEmpty
                 ? EmptyNote(

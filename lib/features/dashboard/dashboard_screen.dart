@@ -1,3 +1,6 @@
+import 'dart:math' as math;
+
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -13,14 +16,6 @@ import '../../ui/widgets.dart';
 import '../shell/app_menu.dart';
 import 'dashboard_data.dart';
 
-/// One of the round buttons under the balance card.
-class _Shortcut {
-  const _Shortcut(this.label, this.icon, this.route);
-  final String label;
-  final IconData icon;
-  final String route;
-}
-
 class DashboardScreen extends ConsumerWidget {
   const DashboardScreen({super.key});
 
@@ -34,472 +29,461 @@ class DashboardScreen extends ConsumerWidget {
     final unread = ref.watch(unreadAlertsProvider);
     final currency = business.currency;
     final role = member.role;
-    final shortcuts = [
-      const _Shortcut('Add lead', Icons.person_add_alt_1_outlined, '/leads/new'),
-      const _Shortcut('Add task', Icons.task_alt_outlined, '/work/tasks/new'),
-      if (role.canSeeMoney)
-        const _Shortcut('Invoice', Icons.receipt_long_outlined, '/billing/invoices/new')
-      else
-        const _Shortcut('Project', Icons.create_new_folder_outlined, '/work/projects/new'),
-      if (role.canSeeReports) const _Shortcut('Reports', Icons.bar_chart_rounded, '/reports'),
-    ];
 
-    return SingleChildScrollView(
-      padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom + Gap.lg),
+    return PageScroll(
+      top: Gap.sm,
+      onRefresh: ref.read(refreshAllProvider),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _Header(
-            greeting: _greeting(now, member.firstName),
-            date: DateFormat('EEEE, d MMMM').format(now),
-            business: business.name,
-            unread: unread,
-            hero: _BalanceCard(data: data, currency: currency),
+          Row(
+            children: [
+              RoundButton(
+                label: 'Menu',
+                icon: Icons.menu_rounded,
+                onTap: () => openAppMenu(context),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  business.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Type.body.copyWith(fontWeight: FontWeight.w600),
+                ),
+              ),
+              RoundButton(
+                label: 'Search',
+                icon: Icons.search_rounded,
+                onTap: () => context.push('/search'),
+              ),
+              const SizedBox(width: Gap.sm),
+              RoundButton(
+                label: unread > 0 ? 'Alerts, $unread new' : 'Alerts',
+                icon: Icons.notifications_none_rounded,
+                badge: unread,
+                onTap: () => context.push('/notifications'),
+              ),
+            ],
           ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(Gap.page, Gap.lg, Gap.page, 0),
-            child: Frame(
+          const SizedBox(height: Gap.lg),
+          Text('${_greeting(now)},\n${member.firstName}', style: Type.display),
+          const SizedBox(height: Gap.sm),
+          Text(DateFormat('EEEE, d MMMM').format(now), style: Type.small.copyWith(fontSize: 14)),
+          const SizedBox(height: Gap.lg),
+          if (data.isEmpty)
+            const _FirstSteps()
+          else ...[
+            _TodayCard(data: data, currency: currency),
+            const SizedBox(height: 12),
+            _CreateBar(role: role),
+            const SizedBox(height: 12),
+            FigurePair(
+              _Stat(
+                '${data.pendingTasks}',
+                'Tasks to do',
+                note: data.tasksDueToday == 0 ? null : '${data.tasksDueToday} due today',
+                onTap: () => context.go('/work'),
+              ),
+              data.showMoney
+                  ? _Stat(
+                      money(data.receivedThisMonth, currency),
+                      'Received this month',
+                      dark: true,
+                      onTap: () => context.go('/billing?view=invoices'),
+                    )
+                  : _Stat(
+                      '${data.followUpsDue}',
+                      'Follow-ups due',
+                      dark: true,
+                      onTap: () => context.go('/leads'),
+                    ),
+            ),
+            FigurePair(
+              _Stat('${data.newLeads}', 'New leads', onTap: () => context.go('/leads')),
+              data.showMoney
+                  ? _Stat(
+                      '${data.quotationsSent}',
+                      data.quotationsSent == 1 ? 'Quote awaiting reply' : 'Quotes awaiting reply',
+                      onTap: () => context.go('/billing'),
+                    )
+                  : _Stat(
+                      '${data.openProjects}',
+                      'Open projects',
+                      onTap: () => context.go('/work?view=projects'),
+                    ),
+            ),
+            if (data.attention.length > 1) _AttentionList(items: data.attention.sublist(1)),
+          ],
+          if (subscription.state == SubscriptionState.trialing) ...[
+            const SizedBox(height: Gap.md),
+            _TrialNote(
+              days: subscription.trialDaysLeft(now),
+              canChoosePlan: role.canManageSubscription,
+            ),
+          ],
+          if (data.activity.isNotEmpty) ...[
+            const SectionHeader('Recent activity'),
+            AppCard(
+              padding: const EdgeInsets.symmetric(horizontal: Gap.md, vertical: Gap.xs),
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    // Equal shares of the width, so the last one is never pushed off a narrow phone.
-                    children: [
-                      for (final s in shortcuts) Expanded(child: _ShortcutButton(shortcut: s)),
-                    ],
-                  ),
-                  const SizedBox(height: Gap.lg),
-                  if (subscription.state == SubscriptionState.trialing)
-                    _TrialNote(
-                      days: subscription.trialDaysLeft(now),
-                      canChoosePlan: role.canManageSubscription,
+                  for (final a in data.activity)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 11),
+                      child: Row(
+                        children: [
+                          Expanded(child: Text(a.text, style: Type.body)),
+                          const SizedBox(width: Gap.sm),
+                          Text(relativeDay(a.at, now), style: Type.micro),
+                        ],
+                      ),
                     ),
-                  if (data.isEmpty)
-                    const _FirstSteps()
-                  else ...[
-                    _AttentionCard(items: data.attention),
-                    const SizedBox(height: Gap.md),
-                    _MetricGrid(
-                      figures: [
-                        Figure(
-                          '${data.newLeads}',
-                          'New leads',
-                          caption: '${data.followUpsDue} follow-ups due',
-                          onTap: () => context.go('/leads'),
-                        ),
-                        Figure(
-                          '${data.activeCustomers}',
-                          'Customers',
-                          onTap: () => context.go('/customers'),
-                        ),
-                        Figure(
-                          '${data.openProjects}',
-                          'Open projects',
-                          onTap: () => context.go('/work?view=projects'),
-                        ),
-                        Figure(
-                          '${data.pendingTasks}',
-                          'Pending tasks',
-                          caption: data.tasksDueToday == 0
-                              ? null
-                              : '${data.tasksDueToday} due today',
-                          onTap: () => context.go('/work'),
-                        ),
-                        if (data.showMoney)
-                          Figure(
-                            money(data.receivedThisMonth, currency),
-                            'Monthly revenue',
-                            caption: 'This month',
-                            onTap: () => context.go('/billing?view=invoices'),
-                          ),
-                        if (data.showMoney)
-                          Figure(
-                            '${data.quotationsSent}',
-                            'Quotations sent',
-                            caption: 'Waiting for a reply',
-                            onTap: () => context.go('/billing'),
-                          ),
-                      ],
-                    ),
-                    if (data.activity.isNotEmpty) ...[
-                      const SectionHeader('Recent activity'),
-                      for (final a in data.activity)
-                        RuledRow(title: a.text, trailingNote: relativeDay(a.at, now)),
-                    ],
-                  ],
                 ],
               ),
             ),
-          ),
+          ],
         ],
       ),
     );
   }
 }
 
-String _greeting(DateTime now, String name) {
-  final part = now.hour < 12 ? 'Good morning' : (now.hour < 17 ? 'Good afternoon' : 'Good evening');
-  return '$part, $name 👋';
-}
+String _greeting(DateTime now) =>
+    now.hour < 12 ? 'Good morning' : (now.hour < 17 ? 'Good afternoon' : 'Good evening');
 
-/// The lime band at the top: menu, business, alerts, and the balance card inside it.
-class _Header extends StatelessWidget {
-  const _Header({
-    required this.greeting,
-    required this.date,
-    required this.business,
-    required this.unread,
-    required this.hero,
-  });
-  final String greeting;
-  final String date;
-  final String business;
-  final int unread;
-  final Widget hero;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      decoration: const BoxDecoration(
-        color: Palette.lime,
-        borderRadius: BorderRadius.vertical(bottom: Radius.circular(32)),
-      ),
-      padding: EdgeInsets.fromLTRB(
-        Gap.md,
-        MediaQuery.paddingOf(context).top + Gap.sm,
-        Gap.md,
-        Gap.lg,
-      ),
-      child: Frame(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                _RoundButton(
-                  label: 'Menu',
-                  icon: Icons.menu_rounded,
-                  onTap: () => openAppMenu(context),
-                ),
-                const SizedBox(width: Gap.sm),
-                Expanded(
-                  child: Text(
-                    business,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: Type.heading,
-                  ),
-                ),
-                const SizedBox(width: Gap.sm),
-                _RoundButton(
-                  label: 'Search',
-                  icon: Icons.search_rounded,
-                  onTap: () => context.push('/search'),
-                ),
-                const SizedBox(width: Gap.sm),
-                _RoundButton(
-                  label: unread > 0 ? 'Alerts, $unread new' : 'Alerts',
-                  icon: Icons.notifications_none_rounded,
-                  badge: unread,
-                  onTap: () => context.push('/notifications'),
-                ),
-              ],
-            ),
-            const SizedBox(height: Gap.md),
-            Text(greeting, style: Type.title),
-            const SizedBox(height: Gap.xs),
-            Text(date, style: Type.small.copyWith(color: Palette.ink.withValues(alpha: 0.7))),
-            const SizedBox(height: Gap.md),
-            hero,
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _RoundButton extends StatelessWidget {
-  const _RoundButton({
-    required this.label,
-    required this.icon,
-    required this.onTap,
-    this.badge = 0,
-  });
-  final String label;
-  final IconData icon;
-  final VoidCallback onTap;
-  final int badge;
-
-  @override
-  Widget build(BuildContext context) => Semantics(
-    label: label,
-    button: true,
-    excludeSemantics: true,
-    child: Tooltip(
-      message: label,
-      child: InkWell(
-        customBorder: const CircleBorder(),
-        onTap: onTap,
-        child: SizedBox(
-          width: 48,
-          height: 48,
-          child: Stack(
-            clipBehavior: Clip.none,
-            alignment: Alignment.center,
-            children: [
-              Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.45),
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(icon, size: 22, color: Palette.ink),
-              ),
-              if (badge > 0)
-                Positioned(
-                  top: 0,
-                  right: 0,
-                  child: Container(
-                    constraints: const BoxConstraints(minWidth: 18, minHeight: 18),
-                    padding: const EdgeInsets.symmetric(horizontal: 4),
-                    alignment: Alignment.center,
-                    decoration: const BoxDecoration(color: Palette.clay, shape: BoxShape.circle),
-                    child: Text(
-                      '$badge',
-                      style: Type.micro.copyWith(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w700,
-                        fontSize: 11,
-                      ),
-                    ),
-                  ),
-                ),
-            ],
-          ),
-        ),
-      ),
-    ),
-  );
-}
-
-/// The dark card with the two numbers that matter most today.
-class _BalanceCard extends StatelessWidget {
-  const _BalanceCard({required this.data, required this.currency});
+/// The dark card: what you are owed, how money has come in, and the one thing to do first.
+class _TodayCard extends StatelessWidget {
+  const _TodayCard({required this.data, required this.currency});
   final DashboardData data;
   final String currency;
 
   @override
   Widget build(BuildContext context) {
-    final (bigLabel, big, smallLabel, small) = data.showMoney
-        ? (
-            'Waiting to be paid',
-            money(data.outstanding, currency),
-            'Received this month',
-            money(data.receivedThisMonth, currency),
-          )
-        : ('Tasks to do', '${data.pendingTasks}', 'Follow-ups due', '${data.followUpsDue}');
+    final first = data.attention.firstOrNull;
+    final (label, figure) = data.showMoney
+        ? ('Waiting to be paid', money(data.outstanding, currency))
+        : ('Tasks to do', '${data.pendingTasks}');
     final onDark = Type.small.copyWith(color: Colors.white70);
+    final charted = data.receivedByMonth.any((v) => v > 0);
 
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(24),
-      child: Container(
-        width: double.infinity,
-        color: Palette.ink,
-        child: Stack(
-          children: [
-            Positioned(
-              right: -40,
-              top: -40,
-              child: CustomPaint(size: const Size(180, 180), painter: _RingsPainter()),
-            ),
-            Padding(
-              padding: const EdgeInsets.all(Gap.lg),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(bigLabel, style: onDark),
-                  const SizedBox(height: 2),
-                  FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: Alignment.centerLeft,
-                    child: Text(
-                      big,
-                      maxLines: 1,
-                      style: Type.bigFigure.copyWith(color: Colors.white, fontSize: 32),
+    return Container(
+      decoration: BoxDecoration(color: Palette.ink, borderRadius: BorderRadius.circular(34)),
+      padding: const EdgeInsets.all(10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(label, style: onDark),
+                const SizedBox(height: 2),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    figure,
+                    maxLines: 1,
+                    style: Type.bigFigure.copyWith(
+                      color: Colors.white,
+                      fontSize: 40,
+                      letterSpacing: -1.6,
                     ),
                   ),
-                  const SizedBox(height: Gap.md),
-                  Text(smallLabel, style: onDark),
-                  const SizedBox(height: 2),
-                  FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: Alignment.centerLeft,
-                    child: Text(
-                      small,
-                      maxLines: 1,
-                      style: Type.bigFigure.copyWith(color: Palette.lime, fontSize: 22),
-                    ),
+                ),
+                if (charted) ...[
+                  const SizedBox(height: Gap.sm),
+                  SizedBox(
+                    height: 72,
+                    width: double.infinity,
+                    child: CustomPaint(painter: _ReceivedLine(data.receivedByMonth)),
                   ),
+                  const SizedBox(height: Gap.sm),
+                  Text('Money received, last six months', style: onDark.copyWith(fontSize: 12)),
                 ],
+              ],
+            ),
+          ),
+          Material(
+            color: const Color(0xFF26282B),
+            borderRadius: BorderRadius.circular(26),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(26),
+              onTap: first == null ? null : () => context.go(first.route),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(14, 14, 10, 14),
+                child: first == null
+                    ? Text(
+                        "You're all caught up. Nothing urgent today.",
+                        style: Type.body.copyWith(color: Colors.white),
+                      )
+                    : _Suggestion(item: first),
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
 }
 
-/// Faint rings behind the numbers, a quiet nod to the reference design.
-class _RingsPainter extends CustomPainter {
+class _Suggestion extends StatelessWidget {
+  const _Suggestion({required this.item});
+  final AttentionItem item;
+
+  @override
+  Widget build(BuildContext context) {
+    final words = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('Do this first', style: Type.micro.copyWith(color: Palette.lime)),
+        const SizedBox(height: 2),
+        Text(
+          item.title,
+          style: Type.body.copyWith(color: Colors.white, fontWeight: FontWeight.w600),
+        ),
+        const SizedBox(height: 2),
+        Text(item.detail, style: Type.small.copyWith(color: Colors.white70)),
+      ],
+    );
+    final pill = Container(
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 13),
+      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(30)),
+      child: Text('Open', style: Type.body.copyWith(height: 1.2, fontWeight: FontWeight.w600)),
+    );
+    if (MediaQuery.textScalerOf(context).scale(1) > 1.3) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [words, const SizedBox(height: 12), pill],
+      );
+    }
+    return Row(
+      children: [
+        Expanded(child: words),
+        const SizedBox(width: 12),
+        pill,
+      ],
+    );
+  }
+}
+
+/// Six months of money received as one lime line, ending in a dot at this month.
+class _ReceivedLine extends CustomPainter {
+  const _ReceivedLine(this.values);
+  final List<double> values;
+
   @override
   void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.5
-      ..color = Colors.white.withValues(alpha: 0.08);
-    final c = size.center(Offset.zero);
-    for (var r = 30.0; r <= 90; r += 20) {
-      canvas.drawCircle(c, r, paint);
+    const inset = 6.0;
+    final peak = values.reduce(math.max);
+    final step = (size.width - inset * 2) / (values.length - 1);
+    final points = [
+      for (var i = 0; i < values.length; i++)
+        Offset(
+          inset + i * step,
+          size.height - inset - values[i] / peak * (size.height - 2 * inset),
+        ),
+    ];
+    final faint = Paint()
+      ..color = Colors.white.withValues(alpha: 0.07)
+      ..strokeWidth = 1;
+    for (final p in points) {
+      canvas.drawLine(Offset(p.dx, 0), Offset(p.dx, size.height), faint);
     }
+    final line = Path()..moveTo(points.first.dx, points.first.dy);
+    for (var i = 1; i < points.length; i++) {
+      final a = points[i - 1], b = points[i], mid = (a.dx + b.dx) / 2;
+      // Level at every month, so the curve never dips below a value that was really there.
+      line.cubicTo(mid, a.dy, mid, b.dy, b.dx, b.dy);
+    }
+    canvas.drawPath(
+      line,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.5
+        ..strokeCap = StrokeCap.round
+        ..color = Palette.lime,
+    );
+    canvas.drawCircle(points.last, 6, Paint()..color = Palette.lime);
+    canvas.drawCircle(points.last, 2.5, Paint()..color = Palette.ink);
   }
 
   @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+  bool shouldRepaint(_ReceivedLine old) => !listEquals(old.values, values);
 }
 
-class _ShortcutButton extends StatelessWidget {
-  const _ShortcutButton({required this.shortcut});
-  final _Shortcut shortcut;
+/// The one lime action on Home. It opens a short list of what can be added.
+class _CreateBar extends StatelessWidget {
+  const _CreateBar({required this.role});
+  final Role role;
+
+  Future<void> _choose(BuildContext context) async {
+    final choices = [
+      if (role.canSeeMoney) ...[
+        ('Invoice', 'Bill a customer', Icons.receipt_long_outlined, '/billing/invoices/new'),
+        ('Quotation', 'Price a job', Icons.request_quote_outlined, '/billing/quotations/new'),
+      ],
+      ('Lead', 'Someone asked about your work', Icons.person_add_alt_1_outlined, '/leads/new'),
+      ('Customer', 'Someone you work for', Icons.groups_outlined, '/customers/new'),
+      ('Task', 'Something to get done', Icons.task_alt_outlined, '/work/tasks/new'),
+      if (role.canSeeMoney)
+        ('Expense', 'Something you paid for', Icons.payments_outlined, '/expenses/new'),
+    ];
+    final route = await showModalBottomSheet<String>(
+      context: context,
+      useRootNavigator: true,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (sheet) => SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(Gap.page, 0, Gap.page, Gap.md),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('Create new', style: Type.title),
+              const SizedBox(height: Gap.md),
+              for (final (label, hint, icon, route) in choices)
+                RuledRow(
+                  leading: Container(
+                    width: 42,
+                    height: 42,
+                    decoration: const BoxDecoration(color: Palette.ink, shape: BoxShape.circle),
+                    child: Icon(icon, size: 21, color: Palette.lime),
+                  ),
+                  title: label,
+                  subtitle: hint,
+                  onTap: () => Navigator.pop(sheet, route),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (route != null && context.mounted) context.push(route);
+  }
 
   @override
   Widget build(BuildContext context) => Semantics(
     button: true,
     child: Tappable(
-      decoration: const BoxDecoration(),
-      onTap: () => context.push(shortcut.route),
+      radius: 40,
+      decoration: BoxDecoration(color: Palette.lime, borderRadius: BorderRadius.circular(40)),
+      onTap: () => _choose(context),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(26, 13, 13, 13),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Create new',
+                    style: Type.heading.copyWith(fontSize: 20, letterSpacing: -0.5),
+                  ),
+                  Text(
+                    role.canSeeMoney
+                        ? 'Invoice, quotation, lead or task'
+                        : 'Lead, customer or task',
+                    style: Type.small.copyWith(color: Palette.ink.withValues(alpha: 0.72)),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: Gap.sm),
+            Container(
+              width: 50,
+              height: 50,
+              decoration: const BoxDecoration(color: Palette.ink, shape: BoxShape.circle),
+              child: const Icon(Icons.add_rounded, color: Colors.white),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+class _Stat extends StatelessWidget {
+  const _Stat(this.value, this.label, {this.note, this.dark = false, required this.onTap});
+  final String value;
+  final String label;
+  final String? note;
+  final bool dark;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Tappable(
+    radius: 34,
+    decoration: BoxDecoration(
+      color: dark ? Palette.ink : Palette.surface,
+      borderRadius: BorderRadius.circular(34),
+    ),
+    onTap: onTap,
+    child: Padding(
+      padding: const EdgeInsets.fromLTRB(22, 18, 16, 18),
       child: Column(
-        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            width: 60,
-            height: 60,
-            decoration: const BoxDecoration(color: Palette.ink, shape: BoxShape.circle),
-            child: Icon(shortcut.icon, color: Colors.white, size: 26),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              value,
+              maxLines: 1,
+              style: Type.bigFigure.copyWith(color: dark ? Palette.lime : Palette.ink),
+            ),
           ),
-          const SizedBox(height: Gap.sm),
-          Text(
-            shortcut.label,
-            textAlign: TextAlign.center,
-            style: Type.small.copyWith(color: Palette.ink, fontWeight: FontWeight.w600),
-          ),
+          Text(label, style: Type.small.copyWith(color: dark ? Colors.white70 : null)),
+          if (note != null)
+            Text(
+              note!,
+              style: Type.small.copyWith(color: Palette.link, fontWeight: FontWeight.w600),
+            ),
         ],
       ),
     ),
   );
 }
 
-class _AttentionCard extends StatefulWidget {
-  const _AttentionCard({required this.items});
+/// Everything else that is late or due, after the one on the dark card.
+class _AttentionList extends StatefulWidget {
+  const _AttentionList({required this.items});
   final List<AttentionItem> items;
 
   @override
-  State<_AttentionCard> createState() => _AttentionCardState();
+  State<_AttentionList> createState() => _AttentionListState();
 }
 
-class _AttentionCardState extends State<_AttentionCard> {
+class _AttentionListState extends State<_AttentionList> {
   static const _preview = 3;
   bool _all = false;
 
   @override
   Widget build(BuildContext context) {
     final items = widget.items;
-    final shown = _all ? items : items.take(_preview).toList();
-    return AppCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text('Needs your attention', style: Type.heading),
-          const SizedBox(height: Gap.sm),
-          if (items.isEmpty)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: Gap.sm),
-              child: Row(
-                children: [
-                  const Icon(Icons.check_circle, color: Palette.moss, size: 30),
-                  const SizedBox(width: Gap.md),
-                  Expanded(
-                    child: Text(
-                      "You're all caught up. Nothing urgent today.",
-                      style: Type.body.copyWith(fontWeight: FontWeight.w500),
-                    ),
-                  ),
-                ],
-              ),
-            )
-          else ...[
-            for (var i = 0; i < shown.length; i++)
-              InkWell(
-                onTap: () => context.go(shown[i].route),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                  decoration: BoxDecoration(
-                    border: i == 0 ? null : const Border(top: BorderSide(color: Palette.line)),
-                  ),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              shown[i].title,
-                              style: Type.body.copyWith(fontWeight: FontWeight.w600),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(shown[i].detail, style: Type.small),
-                          ],
-                        ),
-                      ),
-                      if (shown[i].tone == Tone.urgent) ...[
-                        const SizedBox(width: Gap.sm),
-                        const StatusLabel('Overdue', color: Palette.clay),
-                      ],
-                      const SizedBox(width: Gap.xs),
-                      const Icon(Icons.chevron_right_rounded, color: Palette.mute),
-                    ],
-                  ),
-                ),
-              ),
-            if (items.length > _preview)
-              Align(
-                alignment: Alignment.centerLeft,
-                child: TextButton(
-                  onPressed: () => setState(() => _all = !_all),
-                  child: Text(_all ? 'Show fewer' : 'Show ${items.length - _preview} more'),
-                ),
-              ),
-          ],
-        ],
-      ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const SectionHeader('Next up'),
+        for (final item in _all ? items : items.take(_preview))
+          RuledRow(
+            title: item.title,
+            subtitle: item.detail,
+            trailing: item.tone == Tone.urgent
+                ? const StatusLabel('Overdue', color: Palette.clay)
+                : const Icon(Icons.chevron_right_rounded, color: Palette.mute),
+            onTap: () => context.go(item.route),
+          ),
+        if (items.length > _preview)
+          TextButton(
+            onPressed: () => setState(() => _all = !_all),
+            child: Text(_all ? 'Show fewer' : 'Show ${items.length - _preview} more'),
+          ),
+      ],
     );
   }
-}
-
-class _MetricGrid extends StatelessWidget {
-  const _MetricGrid({required this.figures});
-  final List<Widget> figures;
-
-  @override
-  Widget build(BuildContext context) => Column(
-    children: [
-      for (var i = 0; i < figures.length; i += 2)
-        FigurePair(figures[i], i + 1 < figures.length ? figures[i + 1] : const SizedBox.shrink()),
-    ],
-  );
 }
 
 class _TrialNote extends StatelessWidget {
@@ -510,8 +494,7 @@ class _TrialNote extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
     width: double.infinity,
-    margin: const EdgeInsets.only(bottom: Gap.lg),
-    padding: const EdgeInsets.symmetric(horizontal: Gap.md, vertical: Gap.sm),
+    padding: const EdgeInsets.fromLTRB(20, 6, 8, 6),
     decoration: BoxDecoration(color: Palette.limeSoft, borderRadius: BorderRadius.circular(16)),
     // A wrap, so large text puts the button under the sentence instead of overflowing.
     child: Wrap(

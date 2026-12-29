@@ -15,7 +15,7 @@ ThemeData buildTheme() {
   );
 
   OutlineInputBorder border(Color c, [double w = 1]) => OutlineInputBorder(
-    borderRadius: BorderRadius.circular(14),
+    borderRadius: BorderRadius.circular(18),
     borderSide: BorderSide(color: c, width: w),
   );
 
@@ -41,6 +41,15 @@ ThemeData buildTheme() {
       foregroundColor: Palette.ink,
       titleTextStyle: Type.heading,
     ),
+    // Back arrows sit on the same white circle as the other buttons at the top of a page.
+    actionIconTheme: ActionIconThemeData(
+      backButtonIconBuilder: (_) => Container(
+        width: 40,
+        height: 40,
+        decoration: const BoxDecoration(color: Palette.surface, shape: BoxShape.circle),
+        child: const Icon(Icons.arrow_back_rounded, size: 21, color: Palette.ink),
+      ),
+    ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
       fillColor: Palette.surface,
@@ -48,8 +57,8 @@ ThemeData buildTheme() {
       hintStyle: Type.body.copyWith(color: Palette.mute),
       labelStyle: Type.small,
       floatingLabelStyle: Type.small.copyWith(color: Palette.ink),
-      border: border(Palette.edge),
-      enabledBorder: border(Palette.edge),
+      border: border(Palette.line),
+      enabledBorder: border(Palette.line),
       focusedBorder: border(Palette.ink, 1.5),
       errorBorder: border(Palette.clay),
       focusedErrorBorder: border(Palette.clay, 1.5),
@@ -61,7 +70,7 @@ ThemeData buildTheme() {
         foregroundColor: Palette.ink,
         disabledBackgroundColor: Palette.line,
         disabledForegroundColor: Palette.mute,
-        minimumSize: const Size(0, 50),
+        minimumSize: const Size(0, 54),
         shape: shape,
         textStyle: buttonText,
         elevation: 0,
@@ -70,8 +79,8 @@ ThemeData buildTheme() {
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
         foregroundColor: Palette.ink,
-        minimumSize: const Size(0, 50),
-        side: const BorderSide(color: Palette.edge),
+        minimumSize: const Size(0, 54),
+        side: const BorderSide(color: Palette.line),
         backgroundColor: Palette.surface,
         shape: shape,
         textStyle: buttonText,

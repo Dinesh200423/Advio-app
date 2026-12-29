@@ -39,7 +39,7 @@ class FilterChips<T> extends StatelessWidget {
                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
                     decoration: BoxDecoration(
                       color: value == selected ? Palette.ink : Palette.surface,
-                      border: Border.all(color: value == selected ? Palette.ink : Palette.line),
+                      border: Border.all(color: value == selected ? Palette.ink : Palette.surface),
                       borderRadius: BorderRadius.circular(20),
                     ),
                     child: Text(
@@ -92,7 +92,7 @@ class SegmentSwitch<T> extends StatelessWidget {
                     color: Palette.surface,
                     borderRadius: BorderRadius.circular(25),
                     boxShadow: const [
-                      BoxShadow(color: Color(0x1A191B17), blurRadius: 6, offset: Offset(0, 1)),
+                      BoxShadow(color: Color(0x1A111311), blurRadius: 6, offset: Offset(0, 1)),
                     ],
                   ),
                 ),

@@ -44,6 +44,7 @@ class _BillingScreenState extends ConsumerState<BillingScreen> {
       );
     }
     return PageScroll(
+      onRefresh: ref.read(refreshAllProvider),
       top: Gap.md,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -101,7 +102,7 @@ class _BillingScreenState extends ConsumerState<BillingScreen> {
             s == null ? all.length : all.where((q) => q.effectiveStatus(now) == s).length,
         onSelected: (v) => setState(() => _quoteFilter = v),
       ),
-      const SizedBox(height: Gap.sm),
+      const SizedBox(height: Gap.md),
       if (visible.isEmpty)
         all.isEmpty
             ? EmptyNote(
@@ -173,7 +174,7 @@ class _BillingScreenState extends ConsumerState<BillingScreen> {
         countOf: (s) => s == null ? views.length : views.where((v) => v.status == s).length,
         onSelected: (v) => setState(() => _invoiceFilter = v),
       ),
-      const SizedBox(height: Gap.sm),
+      const SizedBox(height: Gap.md),
       if (visible.isEmpty)
         views.isEmpty
             ? EmptyNote(

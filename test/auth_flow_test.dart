@@ -10,8 +10,15 @@ void main() {
     await tester.tap(find.text('Look around with sample data'));
     await tester.pumpAndSettle();
     expect(find.textContaining('Orbit Studio'), findsOneWidget);
-    expect(find.text('Needs your attention'), findsOneWidget);
-    expect(find.text('Add lead'), findsOneWidget);
+    expect(find.text('Do this first'), findsOneWidget);
+    await tester.tap(find.text('Create new'));
+    await tester.pumpAndSettle();
+    expect(find.text('Quotation'), findsOneWidget);
+    await tester.tap(find.text('Lead'));
+    await tester.pumpAndSettle();
+    expect(find.text('New lead'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
     expect(find.text('Waiting to be paid'), findsOneWidget);
   });
 
@@ -75,16 +82,14 @@ void main() {
     expect(find.text('This page does not exist'), findsOneWidget);
     await tester.tap(find.text('Go to home'));
     await tester.pumpAndSettle();
-    expect(find.text('Needs your attention'), findsOneWidget);
+    expect(find.text('Do this first'), findsOneWidget);
   });
 
-  testWidgets('home shows payments as money and every shortcut fits a narrow phone', (
-    tester,
-  ) async {
+  testWidgets('home shows payments as money and every action fits a narrow phone', (tester) async {
     await pumpDemo(tester, '/');
     tester.view.physicalSize = const Size(320, 640);
     await tester.pumpAndSettle();
-    for (final label in ['Add lead', 'Add task', 'Invoice', 'Reports']) {
+    for (final label in ['Create new', 'Tasks to do', 'Received this month', 'Open']) {
       final box = tester.getRect(find.text(label));
       expect(box.left, greaterThanOrEqualTo(0), reason: label);
       expect(box.right, lessThanOrEqualTo(320), reason: label);

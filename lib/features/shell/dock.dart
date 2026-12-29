@@ -85,9 +85,9 @@ class _DockState extends State<Dock> with SingleTickerProviderStateMixin {
           constraints: const BoxConstraints(maxWidth: 520),
           decoration: BoxDecoration(
             color: Palette.ink,
-            borderRadius: BorderRadius.circular(34),
+            borderRadius: BorderRadius.circular(40),
             boxShadow: const [
-              BoxShadow(color: Color(0x40191B17), blurRadius: 20, offset: Offset(0, 8)),
+              BoxShadow(color: Color(0x40111311), blurRadius: 20, offset: Offset(0, 8)),
             ],
           ),
           child: LayoutBuilder(
@@ -190,7 +190,7 @@ class _DockButton extends StatelessWidget {
         hoverColor: Colors.transparent,
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(0, 9, 0, 9),
+          padding: const EdgeInsets.fromLTRB(0, 8, 0, 9),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -202,14 +202,14 @@ class _DockButton extends StatelessWidget {
                   child: AnimatedContainer(
                     duration: Motion.normal,
                     curve: Motion.curve,
-                    width: active ? 50 : 34,
-                    height: 32,
+                    width: 42,
+                    height: 42,
                     decoration: BoxDecoration(
                       // Solid when raised, so the icon still reads once it leaves the dock.
                       color: active
                           ? Palette.lime
-                          : Color.lerp(Palette.ink, const Color(0xFF3A3E35), magnified),
-                      borderRadius: BorderRadius.circular(16),
+                          : Color.lerp(const Color(0xFF26282B), const Color(0xFF3C3F44), magnified),
+                      borderRadius: BorderRadius.circular(21),
                     ),
                     child: Icon(
                       active ? item.activeIcon : item.icon,

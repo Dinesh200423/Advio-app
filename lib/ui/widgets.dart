@@ -23,14 +23,17 @@ class Frame extends StatelessWidget {
 /// The body of a page: scrolls, keeps clear of the notch, and runs on underneath the floating dock
 /// while leaving room for the last line to be scrolled above it.
 class PageScroll extends StatelessWidget {
-  const PageScroll({super.key, required this.child, this.top = 0});
+  const PageScroll({super.key, required this.child, this.top = 0, this.onRefresh});
   final Widget child;
   final double top;
 
+  /// Pulling the page down fetches the latest records.
+  final Future<void> Function()? onRefresh;
+
   @override
-  Widget build(BuildContext context) => SafeArea(
-    bottom: false,
-    child: SingleChildScrollView(
+  Widget build(BuildContext context) {
+    final page = SingleChildScrollView(
+      physics: onRefresh == null ? null : const AlwaysScrollableScrollPhysics(),
       padding: EdgeInsets.fromLTRB(
         Gap.page,
         top,
@@ -38,8 +41,19 @@ class PageScroll extends StatelessWidget {
         MediaQuery.paddingOf(context).bottom + Gap.lg,
       ),
       child: Frame(child: child),
-    ),
-  );
+    );
+    return SafeArea(
+      bottom: false,
+      child: onRefresh == null
+          ? page
+          : RefreshIndicator(
+              onRefresh: onRefresh!,
+              color: Palette.lime,
+              backgroundColor: Palette.ink,
+              child: page,
+            ),
+    );
+  }
 }
 
 /// A surface that can be pressed: it gives slightly under the finger and springs back.
@@ -168,7 +182,7 @@ class PageSummary extends StatelessWidget {
           FittedBox(
             fit: BoxFit.scaleDown,
             alignment: Alignment.centerLeft,
-            child: Text(figure!, style: Type.display.copyWith(fontSize: 28), maxLines: 1),
+            child: Text(figure!, style: Type.display, maxLines: 1),
           ),
         Text(label, style: Type.small),
         if (warning != null)
@@ -459,6 +473,70 @@ class Avatar extends StatelessWidget {
         letterSpacing: 0,
         fontSize: size * 0.36,
         fontWeight: FontWeight.w600,
+      ),
+    ),
+  );
+}
+
+/// A white round button for the top of a page, with an optional count of new things.
+class RoundButton extends StatelessWidget {
+  const RoundButton({
+    super.key,
+    required this.label,
+    required this.icon,
+    required this.onTap,
+    this.badge = 0,
+  });
+  final String label;
+  final IconData icon;
+  final VoidCallback onTap;
+  final int badge;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: label,
+    button: true,
+    excludeSemantics: true,
+    child: Tooltip(
+      message: label,
+      child: InkWell(
+        customBorder: const CircleBorder(),
+        onTap: onTap,
+        child: SizedBox(
+          width: 48,
+          height: 48,
+          child: Stack(
+            clipBehavior: Clip.none,
+            alignment: Alignment.center,
+            children: [
+              Container(
+                width: 46,
+                height: 46,
+                decoration: BoxDecoration(color: Palette.surface, shape: BoxShape.circle),
+                child: Icon(icon, size: 22, color: Palette.ink),
+              ),
+              if (badge > 0)
+                Positioned(
+                  top: 0,
+                  right: 0,
+                  child: Container(
+                    constraints: const BoxConstraints(minWidth: 18, minHeight: 18),
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    alignment: Alignment.center,
+                    decoration: const BoxDecoration(color: Palette.clay, shape: BoxShape.circle),
+                    child: Text(
+                      '$badge',
+                      style: Type.micro.copyWith(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 11,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
       ),
     ),
   );

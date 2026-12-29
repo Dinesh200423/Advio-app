@@ -30,6 +30,7 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
   @override
   Widget build(BuildContext context) {
     return PageScroll(
+      onRefresh: ref.read(refreshAllProvider),
       top: Gap.md,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -133,7 +134,7 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
         countOf: (s) => s == null ? all.length : all.where((p) => p.status == s).length,
         onSelected: (v) => setState(() => _status = v),
       ),
-      const SizedBox(height: Gap.sm),
+      const SizedBox(height: Gap.md),
       if (visible.isEmpty)
         all.isEmpty
             ? EmptyNote(

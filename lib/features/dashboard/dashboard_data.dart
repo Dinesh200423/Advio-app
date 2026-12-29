@@ -38,7 +38,7 @@ class DashboardData {
     required this.pendingTasks,
     required this.quotationsSent,
     required this.outstanding,
-    required this.receivedThisMonth,
+    required this.receivedByMonth,
     required this.tasksDueToday,
     required this.attention,
     required this.activity,
@@ -53,7 +53,10 @@ class DashboardData {
   final int pendingTasks;
   final int quotationsSent;
   final double outstanding;
-  final double receivedThisMonth;
+
+  /// What customers paid in each of the last six months, this month last.
+  final List<double> receivedByMonth;
+  double get receivedThisMonth => receivedByMonth.last;
   final int tasksDueToday;
   final List<AttentionItem> attention;
   final List<ActivityItem> activity;
@@ -86,7 +89,7 @@ final dashboardProvider = Provider<DashboardData>((ref) {
   final views = showMoney ? ref.watch(invoiceViewsProvider) : <InvoiceView>[];
   final overdueInvoices = [
     for (final v in views)
-      if (v.status == InvoiceStatus.overdue) v.invoice,
+      if (v.status == InvoiceStatus.overdue) v,
   ];
   final outstanding = views.where((v) => v.isOwed).fold(0.0, (sum, v) => sum + v.balance);
 
@@ -94,10 +97,11 @@ final dashboardProvider = Provider<DashboardData>((ref) {
       customers.where((c) => c.id == id).map((c) => c.displayName).firstOrNull ?? 'a customer';
 
   final attention = <AttentionItem>[
-    for (final i in overdueInvoices)
+    for (final InvoiceView(invoice: i, :balance) in overdueInvoices)
       AttentionItem(
         title: '${i.number} is overdue',
-        detail: '${customerName(i.customerId)} · due ${_ago(i.dueDate, today)}',
+        detail:
+            '${customerName(i.customerId)} owes ${money(balance, currency)}, due ${_ago(i.dueDate, today)}',
         route: '/billing/invoices/${i.id}',
         tone: Tone.urgent,
       ),
@@ -135,9 +139,12 @@ final dashboardProvider = Provider<DashboardData>((ref) {
     pendingTasks: openTasks.length,
     quotationsSent: quotations.where((q) => q.effectiveStatus(now) == QuotationStatus.sent).length,
     outstanding: outstanding,
-    receivedThisMonth: payments
-        .where((p) => p.date.year == now.year && p.date.month == now.month)
-        .fold(0.0, (s, p) => s + p.amount),
+    receivedByMonth: [
+      for (var back = 5; back >= 0; back--)
+        payments
+            .where((p) => (now.year - p.date.year) * 12 + now.month - p.date.month == back)
+            .fold(0.0, (s, p) => s + p.amount),
+    ],
     tasksDueToday: dueToday.length,
     attention: attention,
     activity: activity.take(5).toList(),

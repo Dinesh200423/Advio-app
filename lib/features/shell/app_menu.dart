@@ -22,7 +22,7 @@ class _MenuRoute extends PopupRoute<void> {
   final bool still;
 
   @override
-  Color? get barrierColor => const Color(0x73191B17);
+  Color? get barrierColor => const Color(0x73111311);
   @override
   bool get barrierDismissible => true;
   @override
